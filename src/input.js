@@ -4,10 +4,11 @@
   const ns = (global.GlyphHeliostat = global.GlyphHeliostat || {});
 
   const DRAG_RADIANS_PER_PIXEL = 0.011;
+  const BEAM_DRAG_RADIANS_PER_PIXEL = 0.005;
 
   /**
    * Input handling subsystem.
-   * Manages keyboard rotation/selection keys and mouse/pointer click-and-drag controls.
+   * Manages keyboard rotation/selection/balance keys and mouse/pointer click-and-drag controls.
    */
   class InputHandler {
     constructor(canvas) {
@@ -18,6 +19,7 @@
 
       this.dragState = {
         active: false,
+        type: null,
         heliostatId: null,
         pointerId: null,
         startX: 0,
@@ -110,6 +112,16 @@
       }
 
       const lowerKey = (event.key || '').toLowerCase();
+      if (lowerKey === 'q' || event.code === 'KeyQ') {
+        this.keysDown.add('beamLeft');
+        return;
+      }
+
+      if (lowerKey === 'e' || event.code === 'KeyE') {
+        this.keysDown.add('beamRight');
+        return;
+      }
+
       if (lowerKey === 'p' || event.key === 'Escape') {
         this.callbacks.onTogglePause?.();
         return;
@@ -133,6 +145,13 @@
       if (this.isRotateRightKey(event)) {
         this.keysDown.delete('right');
       }
+      const lowerKey = (event.key || '').toLowerCase();
+      if (lowerKey === 'q' || event.code === 'KeyQ') {
+        this.keysDown.delete('beamLeft');
+      }
+      if (lowerKey === 'e' || event.code === 'KeyE') {
+        this.keysDown.delete('beamRight');
+      }
     }
 
     handleBlur() {
@@ -147,21 +166,37 @@
       return right - left;
     }
 
+    getBeamTiltAxis() {
+      const left = this.keysDown.has('beamLeft') ? 1 : 0;
+      const right = this.keysDown.has('beamRight') ? 1 : 0;
+      return right - left;
+    }
+
     handlePointerDown(event) {
       if (event.button !== undefined && event.button !== 0) return;
 
       const point = this.getCanvasPoint(event);
       const hit = this.callbacks.hitTest?.(point.x, point.y);
 
-      if (!hit) return;
+      if (hit) {
+        this.callbacks.onSelect?.(hit.id);
 
-      this.callbacks.onSelect?.(hit.id);
-
-      this.dragState.active = true;
-      this.dragState.heliostatId = hit.id;
-      this.dragState.pointerId = event.pointerId ?? null;
-      this.dragState.startX = point.x;
-      this.dragState.startAngle = hit.angle;
+        this.dragState.active = true;
+        this.dragState.type = 'heliostat';
+        this.dragState.heliostatId = hit.id;
+        this.dragState.pointerId = event.pointerId ?? null;
+        this.dragState.startX = point.x;
+        this.dragState.startAngle = hit.angle;
+      } else if (this.callbacks.beamHitTest?.(point.x, point.y)) {
+        this.dragState.active = true;
+        this.dragState.type = 'beam';
+        this.dragState.heliostatId = null;
+        this.dragState.pointerId = event.pointerId ?? null;
+        this.dragState.startX = point.x;
+        this.dragState.startAngle = this.callbacks.getBeamTilt?.() ?? 0;
+      } else {
+        return;
+      }
 
       if (typeof this.canvas.setPointerCapture === 'function' && event.pointerId !== undefined) {
         try {
@@ -187,12 +222,19 @@
         }
 
         const deltaX = point.x - this.dragState.startX;
-        const nextAngle = this.dragState.startAngle + deltaX * DRAG_RADIANS_PER_PIXEL;
-        this.callbacks.onRotateTo?.(this.dragState.heliostatId, nextAngle);
+        if (this.dragState.type === 'beam') {
+          const nextTilt = this.dragState.startAngle + deltaX * BEAM_DRAG_RADIANS_PER_PIXEL;
+          this.callbacks.onBeamTiltTo?.(nextTilt);
+        } else {
+          const nextAngle = this.dragState.startAngle + deltaX * DRAG_RADIANS_PER_PIXEL;
+          this.callbacks.onRotateTo?.(this.dragState.heliostatId, nextAngle);
+        }
         return;
       }
 
-      const hovered = this.callbacks.hitTest?.(point.x, point.y);
+      const hovered =
+        Boolean(this.callbacks.hitTest?.(point.x, point.y)) ||
+        Boolean(this.callbacks.beamHitTest?.(point.x, point.y));
       this.setCursor(hovered ? 'grab' : 'default');
     }
 
@@ -219,7 +261,9 @@
 
       this.resetDrag();
       const point = this.getCanvasPoint(event);
-      const hovered = this.callbacks.hitTest?.(point.x, point.y);
+      const hovered =
+        Boolean(this.callbacks.hitTest?.(point.x, point.y)) ||
+        Boolean(this.callbacks.beamHitTest?.(point.x, point.y));
       this.setCursor(hovered ? 'grab' : 'default');
     }
 
@@ -231,6 +275,7 @@
 
     resetDrag() {
       this.dragState.active = false;
+      this.dragState.type = null;
       this.dragState.heliostatId = null;
       this.dragState.pointerId = null;
       this.dragState.startX = 0;

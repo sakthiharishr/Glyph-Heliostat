@@ -1269,11 +1269,16 @@
         pivotY,
         beamLen,
         beamThick,
+        safeHalfWidth,
         tiltAngle,
         crystalOffset,
         crystalW,
         crystalH,
       } = layout;
+      const integrity = crystalSystem.crystal?.integrity ?? 1;
+      const isShattered = Boolean(crystalSystem.crystal?.shattered);
+      const isDanger = integrity < 0.35;
+      const isDrifting = integrity < 0.65;
 
       ctx.save();
 
@@ -1351,79 +1356,120 @@
       ctx.strokeRect(-halfBeam, -halfThick - 1 * scale, capW, beamThick + 2 * scale);
       ctx.strokeRect(halfBeam - capW, -halfThick - 1 * scale, capW, beamThick + 2 * scale);
 
-      // Center balance cradle + Fragile Crystal perched on the tilting beam
+      // Safe balancing zone inlay & limit brackets along [-safeHalfWidth, +safeHalfWidth]
+      const zoneColor = isDanger
+        ? 'rgba(255, 118, 92, 0.72)'
+        : isDrifting
+          ? 'rgba(255, 206, 98, 0.62)'
+          : 'rgba(127, 224, 245, 0.55)';
+      ctx.strokeStyle = zoneColor;
+      ctx.lineWidth = 2 * scale;
+      ctx.beginPath();
+      ctx.moveTo(-safeHalfWidth, -halfThick - 1.5 * scale);
+      ctx.lineTo(safeHalfWidth, -halfThick - 1.5 * scale);
+      // Left & right safe-zone end stops + center alignment notch
+      ctx.moveTo(-safeHalfWidth, -halfThick - 6 * scale);
+      ctx.lineTo(-safeHalfWidth, -halfThick + 2 * scale);
+      ctx.moveTo(safeHalfWidth, -halfThick - 6 * scale);
+      ctx.lineTo(safeHalfWidth, -halfThick + 2 * scale);
+      ctx.moveTo(0, -halfThick - 5 * scale);
+      ctx.lineTo(0, -halfThick + 1 * scale);
+      ctx.stroke();
+
+      // Sliding cradle + Fragile Crystal perched on the tilting beam
       const cx = crystalOffset;
       const cradleW = crystalW * 1.35;
       ctx.fillStyle = '#332623';
       ctx.fillRect(cx - cradleW / 2, -halfThick - 4 * scale, cradleW, 5 * scale);
 
-      const pulse = 0.72 + Math.sin(elapsedTime * 2.8) * 0.16;
-      const crystalBaseY = -halfThick - 4 * scale;
-      const crystalTopY = crystalBaseY - crystalH;
-      const midCrystalY = crystalBaseY - crystalH * 0.42;
+      if (!isShattered) {
+        const pulse = 0.72 + Math.sin(elapsedTime * (isDanger ? 8 : 2.8)) * 0.18;
+        const crystalBaseY = -halfThick - 4 * scale;
+        const crystalTopY = crystalBaseY - crystalH;
+        const midCrystalY = crystalBaseY - crystalH * 0.42;
 
-      // Soft crystalline resonance glow
-      const glow = ctx.createRadialGradient(
-        cx,
-        crystalBaseY - crystalH * 0.5,
-        2,
-        cx,
-        crystalBaseY - crystalH * 0.5,
-        crystalH * 1.15
-      );
-      glow.addColorStop(0, `rgba(170, 248, 255, ${0.42 * pulse})`);
-      glow.addColorStop(0.55, `rgba(92, 210, 240, ${0.18 * pulse})`);
-      glow.addColorStop(1, 'rgba(92, 210, 240, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(cx, crystalBaseY - crystalH * 0.5, crystalH * 1.15, 0, Math.PI * 2);
-      ctx.fill();
+        // Soft crystalline resonance glow (shifts amber/red when drifting toward edge)
+        const glow = ctx.createRadialGradient(
+          cx,
+          crystalBaseY - crystalH * 0.5,
+          2,
+          cx,
+          crystalBaseY - crystalH * 0.5,
+          crystalH * 1.15
+        );
+        if (isDanger) {
+          glow.addColorStop(0, `rgba(255, 150, 115, ${0.55 * pulse})`);
+          glow.addColorStop(0.55, `rgba(255, 92, 68, ${0.26 * pulse})`);
+        } else if (isDrifting) {
+          glow.addColorStop(0, `rgba(255, 228, 148, ${0.48 * pulse})`);
+          glow.addColorStop(0.55, `rgba(245, 185, 66, ${0.2 * pulse})`);
+        } else {
+          glow.addColorStop(0, `rgba(170, 248, 255, ${0.42 * pulse})`);
+          glow.addColorStop(0.55, `rgba(92, 210, 240, ${0.18 * pulse})`);
+        }
+        glow.addColorStop(1, 'rgba(92, 210, 240, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, crystalBaseY - crystalH * 0.5, crystalH * 1.15, 0, Math.PI * 2);
+        ctx.fill();
 
-      // Left crystal facet
-      const leftFacet = ctx.createLinearGradient(cx - crystalW / 2, crystalTopY, cx, crystalBaseY);
-      leftFacet.addColorStop(0, '#dffcff');
-      leftFacet.addColorStop(0.55, '#7de0f5');
-      leftFacet.addColorStop(1, '#2b7b9e');
-      ctx.fillStyle = leftFacet;
-      ctx.beginPath();
-      ctx.moveTo(cx, crystalTopY);
-      ctx.lineTo(cx - crystalW * 0.5, midCrystalY);
-      ctx.lineTo(cx - crystalW * 0.34, crystalBaseY);
-      ctx.lineTo(cx, crystalBaseY);
-      ctx.closePath();
-      ctx.fill();
+        // Left crystal facet
+        const leftFacet = ctx.createLinearGradient(cx - crystalW / 2, crystalTopY, cx, crystalBaseY);
+        leftFacet.addColorStop(0, isDanger ? '#ffe0d8' : '#dffcff');
+        leftFacet.addColorStop(0.55, isDanger ? '#ff8b73' : '#7de0f5');
+        leftFacet.addColorStop(1, isDanger ? '#a83c2b' : '#2b7b9e');
+        ctx.fillStyle = leftFacet;
+        ctx.beginPath();
+        ctx.moveTo(cx, crystalTopY);
+        ctx.lineTo(cx - crystalW * 0.5, midCrystalY);
+        ctx.lineTo(cx - crystalW * 0.34, crystalBaseY);
+        ctx.lineTo(cx, crystalBaseY);
+        ctx.closePath();
+        ctx.fill();
 
-      // Right crystal facet
-      const rightFacet = ctx.createLinearGradient(cx, crystalTopY, cx + crystalW / 2, crystalBaseY);
-      rightFacet.addColorStop(0, '#ffffff');
-      rightFacet.addColorStop(0.5, '#a8f0ff');
-      rightFacet.addColorStop(1, '#4197ba');
-      ctx.fillStyle = rightFacet;
-      ctx.beginPath();
-      ctx.moveTo(cx, crystalTopY);
-      ctx.lineTo(cx + crystalW * 0.5, midCrystalY);
-      ctx.lineTo(cx + crystalW * 0.34, crystalBaseY);
-      ctx.lineTo(cx, crystalBaseY);
-      ctx.closePath();
-      ctx.fill();
+        // Right crystal facet
+        const rightFacet = ctx.createLinearGradient(cx, crystalTopY, cx + crystalW / 2, crystalBaseY);
+        rightFacet.addColorStop(0, '#ffffff');
+        rightFacet.addColorStop(0.5, isDanger ? '#ffb8a6' : '#a8f0ff');
+        rightFacet.addColorStop(1, isDanger ? '#cc543f' : '#4197ba');
+        ctx.fillStyle = rightFacet;
+        ctx.beginPath();
+        ctx.moveTo(cx, crystalTopY);
+        ctx.lineTo(cx + crystalW * 0.5, midCrystalY);
+        ctx.lineTo(cx + crystalW * 0.34, crystalBaseY);
+        ctx.lineTo(cx, crystalBaseY);
+        ctx.closePath();
+        ctx.fill();
 
-      // Crisp crystal outline & delicate internal facet line
-      ctx.strokeStyle = 'rgba(225, 252, 255, 0.85)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(cx, crystalTopY);
-      ctx.lineTo(cx - crystalW * 0.5, midCrystalY);
-      ctx.lineTo(cx - crystalW * 0.34, crystalBaseY);
-      ctx.lineTo(cx + crystalW * 0.34, crystalBaseY);
-      ctx.lineTo(cx + crystalW * 0.5, midCrystalY);
-      ctx.closePath();
-      ctx.stroke();
+        // Crisp crystal outline & delicate internal facet line
+        ctx.strokeStyle = isDanger ? 'rgba(255, 224, 216, 0.9)' : 'rgba(225, 252, 255, 0.85)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, crystalTopY);
+        ctx.lineTo(cx - crystalW * 0.5, midCrystalY);
+        ctx.lineTo(cx - crystalW * 0.34, crystalBaseY);
+        ctx.lineTo(cx + crystalW * 0.34, crystalBaseY);
+        ctx.lineTo(cx + crystalW * 0.5, midCrystalY);
+        ctx.closePath();
+        ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.beginPath();
-      ctx.moveTo(cx, crystalTopY);
-      ctx.lineTo(cx, crystalBaseY);
-      ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(cx, crystalTopY);
+        ctx.lineTo(cx, crystalBaseY);
+        ctx.stroke();
+      } else {
+        // Shattered crystal fragments at edge of beam
+        ctx.fillStyle = 'rgba(255, 138, 118, 0.78)';
+        for (let s = -1; s <= 1; s += 1) {
+          ctx.beginPath();
+          ctx.moveTo(cx + s * 6 * scale, -halfThick - 12 * scale);
+          ctx.lineTo(cx + (s * 6 - 4) * scale, -halfThick - 4 * scale);
+          ctx.lineTo(cx + (s * 6 + 4) * scale, -halfThick - 4 * scale);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
 
       // Central brass pivot axle cap over beam & fulcrum junction
       ctx.fillStyle = '#f5cb70';
@@ -1436,13 +1482,17 @@
 
       ctx.restore();
 
-      // Label tag beneath fulcrum
+      // Label tag beneath fulcrum showing balance status
       const badgeY = y + 14 * scale;
       ctx.font = `700 ${Math.max(10, Math.round(10.5 * scale))}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#b9f3ff';
-      ctx.fillText('CRYSTAL • TILTING BEAM', x, badgeY);
+      ctx.fillStyle = isShattered || isDanger ? '#ffb2a3' : isDrifting ? '#ffe49e' : '#b9f3ff';
+      ctx.fillText(
+        isShattered ? 'CRYSTAL SHATTERED' : `CRYSTAL • ${Math.round(integrity * 100)}%`,
+        x,
+        badgeY
+      );
 
       ctx.restore();
     }
@@ -1478,7 +1528,7 @@
       ctx.restore();
     }
 
-    drawStateOverlay(metrics, state, daylight = {}, level = null, collectors = []) {
+    drawStateOverlay(metrics, state, daylight = {}, level = null, collectors = [], crystals = null) {
       const { ctx } = this;
       const { width, height } = metrics;
       const centerX = width * 0.5;
@@ -1530,7 +1580,11 @@
         let borderColor = 'rgba(232, 185, 118, 0.45)';
         let textColor = '#f7dfba';
 
-        if (litCount === total) {
+        if (crystals?.enabled && (crystals.crystal?.integrity ?? 1) < 0.35) {
+          cueText = 'Warning: Crystal Sliding Near Edge — Balance Beam with Q / E or Drag!';
+          borderColor = 'rgba(255, 126, 95, 0.85)';
+          textColor = '#ffbcb0';
+        } else if (litCount === total) {
           cueText = `${litCount}/${total} Collectors Lit — Solar Resonance Building`;
           borderColor = 'rgba(126, 247, 178, 0.65)';
           textColor = '#bafae0';
@@ -1607,7 +1661,7 @@
       this.drawCollectors(metrics, collectors, elapsedTime);
       this.drawLightRays(metrics, rays, elapsedTime);
       this.drawAtmosphericLighting(metrics);
-      this.drawStateOverlay(metrics, state, daylight, level, collectors);
+      this.drawStateOverlay(metrics, state, daylight, level, collectors, crystals);
     }
   }
 

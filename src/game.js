@@ -254,6 +254,13 @@
           this.updateReflections();
           this.updateMirrorReadout();
         },
+        beamHitTest: (x, y) =>
+          this.crystals.hitTestBeam(x, y, this.renderer.width, this.renderer.height),
+        getBeamTilt: () => this.crystals.beam?.tiltAngle ?? 0,
+        onBeamTiltTo: (angle) => {
+          if (this.state !== GameState.PLAYING) return;
+          this.crystals.setBeamTilt(angle);
+        },
         onTogglePause: () => {
           this.togglePause();
         },
@@ -435,12 +442,21 @@
         this.wind.update(dt);
         this.heliostats.update(dt, this.input);
         this.collectors.update(dt);
-        this.crystals.update(dt);
+        this.crystals.update(dt, {
+          controlAxis: this.input.getBeamTiltAxis(),
+        });
         this.updateReflections();
 
-        const outcome = this.daylight.trackIllumination(dt, this.collectors);
+        let outcome = this.daylight.trackIllumination(dt, this.collectors);
+        if (this.crystals.isShattered()) {
+          this.daylight.outcome = 'failed';
+          this.daylight.failureReason = 'crystal_shattered';
+          outcome = 'failed';
+        }
+
         this.updateMirrorReadout();
         this.updateDaylightReadout();
+        this.updateCrystalReadout();
 
         if (outcome === 'complete') {
           this.setState(GameState.LEVEL_COMPLETE);
@@ -634,7 +650,9 @@
             'Rotate mirrors H1 and H2 to keep both moving solar collectors illuminated through the day.';
         }
         if (statsEl) {
-          const crystalNote = this.crystals.enabled ? ' • Fragile Crystal Active' : '';
+          const crystalNote = this.crystals.enabled
+            ? ' • Q/E or Drag Beam to Balance Crystal'
+            : '';
           statsEl.textContent = `Wind: ${this.wind.getReadout()} • Day Length: ${snap.dayDuration}s${crystalNote}`;
         }
         if (primaryBtn) primaryBtn.textContent = 'Begin Daylight';
@@ -686,9 +704,17 @@
       if (this.state === GameState.GAME_OVER) {
         card?.classList?.add('overlay-card--lose');
         if (kickerEl) kickerEl.textContent = `${levelLabel} • Defeat`;
-        if (titleEl) titleEl.textContent = 'Level Failed — Daylight Lost';
+        if (titleEl) {
+          titleEl.textContent =
+            snap.failureReason === 'crystal_shattered'
+              ? 'Level Failed — Crystal Shattered'
+              : 'Level Failed — Daylight Lost';
+        }
         if (bodyEl) {
-          if (snap.failureReason === 'tolerance_exceeded') {
+          if (snap.failureReason === 'crystal_shattered') {
+            bodyEl.textContent =
+              'The fragile crystal slid beyond the safe balancing area and shattered.';
+          } else if (snap.failureReason === 'tolerance_exceeded') {
             bodyEl.textContent =
               'Collectors remained unlit longer than the allowed tolerance window.';
           } else if (snap.failureReason === 'collector_under_target') {
@@ -700,7 +726,10 @@
           }
         }
         if (statsEl) {
-          statsEl.textContent = `Illumination: ${illumPct}% • ${collectorBreakdown}`;
+          const crystalStat = this.crystals.enabled
+            ? ` • Crystal: ${this.crystals.getReadout()}`
+            : '';
+          statsEl.textContent = `Illumination: ${illumPct}% • ${collectorBreakdown}${crystalStat}`;
         }
         if (primaryBtn) primaryBtn.textContent = `Restart Level ${levelNumber}`;
         if (secondaryBtn) secondaryBtn.hidden = true;
