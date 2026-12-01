@@ -598,21 +598,24 @@
     drawSingleHeliostat(metrics, heliostat, elapsedTime) {
       const { ctx } = this;
       const { width, height, sunX, sunY } = metrics;
-
-      const x = (heliostat.position?.x ?? 0.5) * width;
-      const y = (heliostat.position?.y ?? 0.75) * height;
-      const scale = Math.max(0.7, Math.min(1.35, Math.min(width / 960, height / 600)));
-
-      const plinthW = 54 * scale;
-      const plinthH = 12 * scale;
-      const obeliskBaseW = 34 * scale;
-      const obeliskTopW = 20 * scale;
-      const obeliskH = 68 * scale;
-      const cradleH = 16 * scale;
-
-      const obeliskBottomY = y - plinthH;
-      const obeliskTopY = obeliskBottomY - obeliskH;
-      const pivotY = obeliskTopY - cradleH * 0.75;
+      const layout = ns.getHeliostatLayout(heliostat, width, height);
+      const {
+        x,
+        y,
+        scale,
+        plinthW,
+        plinthH,
+        obeliskBaseW,
+        obeliskTopW,
+        obeliskH,
+        cradleH,
+        obeliskBottomY,
+        obeliskTopY,
+        pivotY,
+        mirrorLen,
+        mirrorThick,
+      } = layout;
+      const isSelected = Boolean(heliostat.selected);
 
       ctx.save();
 
@@ -636,11 +639,32 @@
       ctx.closePath();
       ctx.fill();
 
+      // Selection aura ring on the sandstone court beneath the selected mount
+      if (isSelected) {
+        const pulse = 0.65 + Math.sin(elapsedTime * 3.2) * 0.2;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 218, 108, ${pulse})`;
+        ctx.lineWidth = 2.2 * scale;
+        ctx.shadowColor = 'rgba(255, 206, 84, 0.75)';
+        ctx.shadowBlur = 12 * scale;
+        ctx.beginPath();
+        ctx.ellipse(x, y + 2 * scale, plinthW * 0.78, plinthH * 1.15, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(127, 224, 245, ${pulse * 0.65})`;
+        ctx.lineWidth = 1.2 * scale;
+        ctx.setLineDash([5 * scale, 4 * scale]);
+        ctx.beginPath();
+        ctx.ellipse(x, y + 2 * scale, plinthW * 0.94, plinthH * 1.4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Stepped stone & dark-bronze mount plinth
-      ctx.fillStyle = '#5c3822';
+      ctx.fillStyle = isSelected ? '#6d4327' : '#5c3822';
       ctx.fillRect(x - plinthW / 2, y - plinthH, plinthW, plinthH);
-      ctx.strokeStyle = 'rgba(245, 198, 112, 0.42)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isSelected ? '#ffe08a' : 'rgba(245, 198, 112, 0.42)';
+      ctx.lineWidth = isSelected ? 1.8 : 1.2;
       ctx.strokeRect(x - plinthW / 2, y - plinthH, plinthW, plinthH);
 
       // Obelisk-style support shaft (left shaded + right sunlit facets)
@@ -676,7 +700,7 @@
       const collarH = 7 * scale;
       ctx.fillStyle = '#332826';
       ctx.fillRect(x - collarW / 2, obeliskTopY - collarH * 0.5, collarW, collarH);
-      ctx.strokeStyle = '#d9a44a';
+      ctx.strokeStyle = isSelected ? '#ffe28f' : '#d9a44a';
       ctx.lineWidth = 1.2;
       ctx.strokeRect(x - collarW / 2, obeliskTopY - collarH * 0.5, collarW, collarH);
 
@@ -690,7 +714,7 @@
       ctx.lineTo(x + collarW * 0.42, pivotY);
       ctx.stroke();
 
-      ctx.strokeStyle = '#f0be63';
+      ctx.strokeStyle = isSelected ? '#ffe79e' : '#f0be63';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(x - collarW * 0.42, obeliskTopY - collarH * 0.3);
@@ -700,9 +724,9 @@
       ctx.stroke();
 
       // Subtle glowing glyph emblem on the obelisk pedestal
-      const glyphPulse = 0.55 + Math.sin(elapsedTime * 2 + x * 0.01) * 0.15;
+      const glyphPulse = (isSelected ? 0.85 : 0.55) + Math.sin(elapsedTime * 2 + x * 0.01) * 0.15;
       ctx.strokeStyle = `rgba(127, 224, 245, ${glyphPulse})`;
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = isSelected ? 1.8 : 1.3;
       const gY = obeliskTopY + obeliskH * 0.52;
       ctx.beginPath();
       ctx.moveTo(x, gY - 8 * scale);
@@ -713,19 +737,53 @@
       ctx.stroke();
 
       // Identifier badge on the pedestal base
-      ctx.fillStyle = '#fbe8be';
+      ctx.fillStyle = isSelected ? '#ffe89e' : '#e6cfb0';
       ctx.font = `700 ${Math.max(10, Math.round(11 * scale))}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(heliostat.label || heliostat.id, x, y - plinthH * 0.5);
+
+      // Rotation range arc around the selected mirror pivot
+      if (isSelected) {
+        const arcRadius = mirrorLen * 0.68;
+        const minA = (heliostat.minAngle ?? -Math.PI * 0.44) - Math.PI / 2;
+        const maxA = (heliostat.maxAngle ?? Math.PI * 0.44) - Math.PI / 2;
+        const curA = (heliostat.angle || 0) - Math.PI / 2;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 226, 148, 0.38)';
+        ctx.lineWidth = 1.4 * scale;
+        ctx.beginPath();
+        ctx.arc(x, pivotY, arcRadius, minA, maxA);
+        ctx.stroke();
+
+        // End-stop limit ticks
+        [minA, maxA].forEach((boundAngle) => {
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(boundAngle) * (arcRadius - 4 * scale), pivotY + Math.sin(boundAngle) * (arcRadius - 4 * scale));
+          ctx.lineTo(x + Math.cos(boundAngle) * (arcRadius + 4 * scale), pivotY + Math.sin(boundAngle) * (arcRadius + 4 * scale));
+          ctx.stroke();
+        });
+
+        // Current angle marker dot on the protractor arc
+        ctx.fillStyle = '#8ef0ff';
+        ctx.beginPath();
+        ctx.arc(
+          x + Math.cos(curA) * arcRadius,
+          pivotY + Math.sin(curA) * arcRadius,
+          3 * scale,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Rotating mirror assembly centered at (x, pivotY)
       ctx.save();
       ctx.translate(x, pivotY);
       ctx.rotate(heliostat.angle || 0);
 
-      const mirrorLen = 58 * scale;
-      const mirrorThick = 11 * scale;
       const halfLen = mirrorLen / 2;
       const halfThick = mirrorThick / 2;
 
@@ -745,6 +803,12 @@
       this.drawRoundedRect(-halfLen, -halfThick, mirrorLen, mirrorThick * 0.72, 3 * scale);
       ctx.fill();
 
+      if (isSelected) {
+        ctx.strokeStyle = '#fff3b8';
+        ctx.lineWidth = 1.6 * scale;
+        ctx.stroke();
+      }
+
       // Luminous reflective cyan-silver mirror face (top edge faces normal direction)
       const faceInset = 3 * scale;
       const faceGrad = ctx.createLinearGradient(-halfLen, -halfThick, halfLen, -halfThick + 4 * scale);
@@ -753,8 +817,8 @@
       faceGrad.addColorStop(0.75, '#a8eaf7');
       faceGrad.addColorStop(1, '#4ba5c4');
 
-      ctx.shadowColor = 'rgba(135, 230, 250, 0.55)';
-      ctx.shadowBlur = 8 * scale;
+      ctx.shadowColor = isSelected ? 'rgba(155, 242, 255, 0.85)' : 'rgba(135, 230, 250, 0.55)';
+      ctx.shadowBlur = (isSelected ? 14 : 8) * scale;
       ctx.fillStyle = faceGrad;
       ctx.beginPath();
       this.drawRoundedRect(
@@ -768,7 +832,7 @@
       ctx.shadowBlur = 0;
 
       // Subtle mirror normal orientation tick (purely structural, not a reflected beam)
-      ctx.strokeStyle = 'rgba(175, 244, 255, 0.6)';
+      ctx.strokeStyle = isSelected ? 'rgba(205, 250, 255, 0.9)' : 'rgba(175, 244, 255, 0.6)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(0, -halfThick - 2 * scale);
@@ -776,7 +840,7 @@
       ctx.stroke();
 
       // Central brass pivot axle cap
-      ctx.fillStyle = '#f6cc70';
+      ctx.fillStyle = isSelected ? '#ffe999' : '#f6cc70';
       ctx.strokeStyle = '#3c2918';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
@@ -785,6 +849,32 @@
       ctx.stroke();
 
       ctx.restore();
+
+      // On-canvas angle badge below plinth
+      const deg = Math.round(((heliostat.angle || 0) * 180) / Math.PI);
+      const degText = deg > 0 ? `+${deg}°` : `${deg}°`;
+      const badgeText = isSelected ? `${heliostat.label} • ${degText}` : degText;
+      const badgeY = y + 18 * scale;
+
+      ctx.font = `600 ${Math.max(10, Math.round(11 * scale))}px ui-monospace, SFMono-Regular, monospace`;
+      const textWidth = ctx.measureText ? ctx.measureText(badgeText).width : badgeText.length * 7;
+      const pillW = textWidth + 14 * scale;
+      const pillH = 18 * scale;
+
+      ctx.fillStyle = isSelected ? 'rgba(42, 26, 14, 0.9)' : 'rgba(34, 22, 12, 0.65)';
+      ctx.beginPath();
+      this.drawRoundedRect(x - pillW / 2, badgeY - pillH / 2, pillW, pillH, 9 * scale);
+      ctx.fill();
+
+      ctx.strokeStyle = isSelected ? 'rgba(255, 218, 108, 0.85)' : 'rgba(232, 185, 118, 0.28)';
+      ctx.lineWidth = isSelected ? 1.4 : 1;
+      ctx.stroke();
+
+      ctx.fillStyle = isSelected ? '#ffe9a3' : '#d6bc98';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, x, badgeY);
+
       ctx.restore();
     }
 

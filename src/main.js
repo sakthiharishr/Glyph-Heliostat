@@ -36,7 +36,7 @@
       return;
     }
 
-    game.startLoop();
+    game.start();
     console.info(`[Glyph Heliostat] Loop started in state "${game.state}"`);
   }
 

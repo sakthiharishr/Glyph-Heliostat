@@ -3,24 +3,243 @@
 
   const ns = (global.GlyphHeliostat = global.GlyphHeliostat || {});
 
+  const DRAG_RADIANS_PER_PIXEL = 0.011;
+
   /**
-   * Input handling subsystem placeholder.
-   * Captures pointer and keyboard events on the game canvas.
+   * Input handling subsystem.
+   * Manages keyboard rotation/selection keys and mouse/pointer click-and-drag controls.
    */
   class InputHandler {
     constructor(canvas) {
       this.canvas = canvas;
       this.initialized = false;
+      this.callbacks = {};
+      this.keysDown = new Set();
+
+      this.dragState = {
+        active: false,
+        heliostatId: null,
+        pointerId: null,
+        startX: 0,
+        startAngle: 0,
+      };
+
+      this._onKeyDown = this.handleKeyDown.bind(this);
+      this._onKeyUp = this.handleKeyUp.bind(this);
+      this._onBlur = this.handleBlur.bind(this);
+      this._onPointerDown = this.handlePointerDown.bind(this);
+      this._onPointerMove = this.handlePointerMove.bind(this);
+      this._onPointerUp = this.handlePointerUp.bind(this);
     }
 
-    init() {
-      this.initialized = Boolean(this.canvas);
+    init(callbacks = {}) {
+      if (!this.canvas) {
+        this.initialized = false;
+        return;
+      }
+
+      if (this.initialized) {
+        this.destroy();
+      }
+
+      this.callbacks = callbacks;
+      this.keysDown.clear();
+      this.resetDrag();
+
+      global.addEventListener('keydown', this._onKeyDown);
+      global.addEventListener('keyup', this._onKeyUp);
+      global.addEventListener('blur', this._onBlur);
+
+      this.canvas.addEventListener('pointerdown', this._onPointerDown);
+      global.addEventListener('pointermove', this._onPointerMove);
+      global.addEventListener('pointerup', this._onPointerUp);
+      global.addEventListener('pointercancel', this._onPointerUp);
+
+      this.initialized = true;
+    }
+
+    setCallbacks(callbacks = {}) {
+      this.callbacks = callbacks;
+    }
+
+    getCanvasPoint(event) {
+      const rect = this.canvas.getBoundingClientRect();
+      return {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      };
+    }
+
+    isRotateLeftKey(event) {
+      const key = (event.key || '').toLowerCase();
+      return key === 'a' || event.key === 'ArrowLeft' || event.code === 'KeyA';
+    }
+
+    isRotateRightKey(event) {
+      const key = (event.key || '').toLowerCase();
+      return key === 'd' || event.key === 'ArrowRight' || event.code === 'KeyD';
+    }
+
+    handleKeyDown(event) {
+      const tagName = event.target?.tagName;
+      if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') {
+        return;
+      }
+
+      if (this.isRotateLeftKey(event)) {
+        if (event.key === 'ArrowLeft') event.preventDefault?.();
+        this.keysDown.add('left');
+        return;
+      }
+
+      if (this.isRotateRightKey(event)) {
+        if (event.key === 'ArrowRight') event.preventDefault?.();
+        this.keysDown.add('right');
+        return;
+      }
+
+      if (event.key === '1' || event.key === '2') {
+        this.callbacks.onSelectIndex?.(Number(event.key) - 1);
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        event.preventDefault?.();
+        this.callbacks.onSelectNext?.();
+      }
+    }
+
+    handleKeyUp(event) {
+      if (this.isRotateLeftKey(event)) {
+        this.keysDown.delete('left');
+      }
+      if (this.isRotateRightKey(event)) {
+        this.keysDown.delete('right');
+      }
+    }
+
+    handleBlur() {
+      this.keysDown.clear();
+      this.resetDrag();
+      this.setCursor('default');
+    }
+
+    getRotationAxis() {
+      const left = this.keysDown.has('left') ? 1 : 0;
+      const right = this.keysDown.has('right') ? 1 : 0;
+      return right - left;
+    }
+
+    handlePointerDown(event) {
+      if (event.button !== undefined && event.button !== 0) return;
+
+      const point = this.getCanvasPoint(event);
+      const hit = this.callbacks.hitTest?.(point.x, point.y);
+
+      if (!hit) return;
+
+      this.callbacks.onSelect?.(hit.id);
+
+      this.dragState.active = true;
+      this.dragState.heliostatId = hit.id;
+      this.dragState.pointerId = event.pointerId ?? null;
+      this.dragState.startX = point.x;
+      this.dragState.startAngle = hit.angle;
+
+      if (typeof this.canvas.setPointerCapture === 'function' && event.pointerId !== undefined) {
+        try {
+          this.canvas.setPointerCapture(event.pointerId);
+        } catch (_err) {
+          // Ignore synthetic events without active pointer ids.
+        }
+      }
+
+      this.setCursor('grabbing');
+    }
+
+    handlePointerMove(event) {
+      const point = this.getCanvasPoint(event);
+
+      if (this.dragState.active) {
+        if (
+          this.dragState.pointerId !== null &&
+          event.pointerId !== undefined &&
+          event.pointerId !== this.dragState.pointerId
+        ) {
+          return;
+        }
+
+        const deltaX = point.x - this.dragState.startX;
+        const nextAngle = this.dragState.startAngle + deltaX * DRAG_RADIANS_PER_PIXEL;
+        this.callbacks.onRotateTo?.(this.dragState.heliostatId, nextAngle);
+        return;
+      }
+
+      const hovered = this.callbacks.hitTest?.(point.x, point.y);
+      this.setCursor(hovered ? 'grab' : 'default');
+    }
+
+    handlePointerUp(event) {
+      if (!this.dragState.active) return;
+      if (
+        this.dragState.pointerId !== null &&
+        event.pointerId !== undefined &&
+        event.pointerId !== this.dragState.pointerId
+      ) {
+        return;
+      }
+
+      if (
+        typeof this.canvas.releasePointerCapture === 'function' &&
+        event.pointerId !== undefined
+      ) {
+        try {
+          this.canvas.releasePointerCapture(event.pointerId);
+        } catch (_err) {
+          // Ignore if pointer capture is not active.
+        }
+      }
+
+      this.resetDrag();
+      const point = this.getCanvasPoint(event);
+      const hovered = this.callbacks.hitTest?.(point.x, point.y);
+      this.setCursor(hovered ? 'grab' : 'default');
+    }
+
+    setCursor(cursor) {
+      if (this.canvas?.style) {
+        this.canvas.style.cursor = cursor;
+      }
+    }
+
+    resetDrag() {
+      this.dragState.active = false;
+      this.dragState.heliostatId = null;
+      this.dragState.pointerId = null;
+      this.dragState.startX = 0;
+      this.dragState.startAngle = 0;
     }
 
     destroy() {
+      if (this.initialized) {
+        global.removeEventListener('keydown', this._onKeyDown);
+        global.removeEventListener('keyup', this._onKeyUp);
+        global.removeEventListener('blur', this._onBlur);
+
+        this.canvas?.removeEventListener('pointerdown', this._onPointerDown);
+        global.removeEventListener('pointermove', this._onPointerMove);
+        global.removeEventListener('pointerup', this._onPointerUp);
+        global.removeEventListener('pointercancel', this._onPointerUp);
+      }
+
+      this.keysDown.clear();
+      this.resetDrag();
+      this.setCursor('default');
+      this.callbacks = {};
       this.initialized = false;
     }
   }
 
+  ns.DRAG_RADIANS_PER_PIXEL = DRAG_RADIANS_PER_PIXEL;
   ns.InputHandler = InputHandler;
 })(window);

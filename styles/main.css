@@ -175,9 +175,18 @@ body {
   white-space: nowrap;
 }
 
+.hud-pill--primary {
+  border-color: var(--border-accent);
+  background: rgba(66, 44, 24, 0.85);
+}
+
+.hud-pill--primary .hud-value {
+  color: var(--accent-solar);
+}
+
 @media (max-width: 760px) {
   .app-subtitle,
-  .hud-slots {
+  .hud-pill:not(.hud-pill--primary) {
     display: none;
   }
 }

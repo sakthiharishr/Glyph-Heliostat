@@ -49,7 +49,30 @@
       this.heliostats.init();
       this.collectors.init();
       this.crystals.init();
-      this.input.init();
+      this.input.init({
+        hitTest: (x, y) =>
+          this.heliostats.hitTest(x, y, this.renderer.width, this.renderer.height),
+        onSelect: (id) => {
+          if (this.state === GameState.PAUSED) return;
+          this.heliostats.select(id);
+          this.updateMirrorReadout();
+        },
+        onSelectIndex: (index) => {
+          if (this.state === GameState.PAUSED) return;
+          this.heliostats.selectByIndex(index);
+          this.updateMirrorReadout();
+        },
+        onSelectNext: () => {
+          if (this.state === GameState.PAUSED) return;
+          this.heliostats.selectNext();
+          this.updateMirrorReadout();
+        },
+        onRotateTo: (id, angle) => {
+          if (this.state === GameState.PAUSED) return;
+          this.heliostats.setAngle(id, angle);
+          this.updateMirrorReadout();
+        },
+      });
 
       this.initialized =
         Boolean(this.levels) &&
@@ -65,9 +88,16 @@
 
       if (this.initialized) {
         this.setState(GameState.MENU);
+        this.updateMirrorReadout();
       }
 
       return this.initialized;
+    }
+
+    start() {
+      if (!this.initialized) return;
+      this.setState(GameState.PLAYING);
+      this.startLoop();
     }
 
     setState(nextState) {
@@ -138,10 +168,24 @@
 
       if (this.state === GameState.PLAYING) {
         this.wind.update(dt);
-        this.heliostats.update(dt);
+        this.heliostats.update(dt, this.input);
         this.collectors.update(dt);
         this.crystals.update(dt);
+        this.updateMirrorReadout();
       }
+    }
+
+    updateMirrorReadout() {
+      const mirrorEl = global.document?.getElementById('mirror-readout');
+      if (!mirrorEl) return;
+
+      const selected = this.heliostats.getSelected();
+      if (!selected) {
+        mirrorEl.textContent = '--';
+        return;
+      }
+
+      mirrorEl.textContent = `${selected.label} • ${this.heliostats.formatAngleDegrees(selected)}`;
     }
 
     render() {
