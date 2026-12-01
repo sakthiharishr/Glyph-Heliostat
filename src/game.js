@@ -99,6 +99,7 @@
       if (this.initialized) {
         this.setState(GameState.MENU);
         this.updateMirrorReadout();
+        this.updateCollectorReadout();
       }
 
       return this.initialized;
@@ -207,11 +208,26 @@
     }
 
     updateReflections() {
-      this.heliostats.computeReflections(
+      const rays = this.heliostats.computeReflections(
         this.getSunScreenPosition(),
         this.renderer.width,
         this.renderer.height
       );
+      this.collectors.evaluateIllumination(
+        rays,
+        this.renderer.width,
+        this.renderer.height
+      );
+      this.updateCollectorReadout();
+    }
+
+    updateCollectorReadout() {
+      const collectorEl = global.document?.getElementById('collector-readout');
+      if (!collectorEl) return;
+
+      const total = this.collectors.getAll().length;
+      const lit = this.collectors.getIlluminatedCount();
+      collectorEl.textContent = `${lit}/${total} Lit`;
     }
 
     updateMirrorReadout() {
@@ -235,6 +251,7 @@
         frameCount: this.frameCount,
         sun: this.getSunScreenPosition(),
         heliostats: this.heliostats.getAll(),
+        collectors: this.collectors.getAll(),
         rays: this.heliostats.getRays(),
       });
     }

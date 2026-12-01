@@ -966,8 +966,143 @@
         ctx.arc(origin.x, origin.y, flareRadius, 0, Math.PI * 2);
         ctx.fill();
 
+        // 7. Impact flare where ray terminates on a collector
+        if (ray.hitCollectorId) {
+          const hitRadius = 15 * scale;
+          const impact = ctx.createRadialGradient(
+            endPoint.x,
+            endPoint.y,
+            1,
+            endPoint.x,
+            endPoint.y,
+            hitRadius
+          );
+          impact.addColorStop(0, `rgba(255, 255, 245, ${0.98 * intensity})`);
+          impact.addColorStop(0.45, `rgba(255, 214, 98, ${0.65 * intensity})`);
+          impact.addColorStop(1, 'rgba(255, 214, 98, 0)');
+          ctx.fillStyle = impact;
+          ctx.beginPath();
+          ctx.arc(endPoint.x, endPoint.y, hitRadius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
         ctx.restore();
       }
+    }
+
+    drawCollectors(metrics, collectors, elapsedTime) {
+      if (!Array.isArray(collectors) || collectors.length === 0) return;
+
+      for (let i = 0; i < collectors.length; i += 1) {
+        this.drawSingleCollector(metrics, collectors[i], elapsedTime);
+      }
+    }
+
+    drawSingleCollector(metrics, collector, elapsedTime) {
+      const { ctx } = this;
+      const { width, height } = metrics;
+      const layout = ns.getCollectorLayout(collector, width, height);
+      const { x, y, baseX, baseY, scale, radius, coreRadius, trackHalfW } = layout;
+      const isLit = Boolean(collector.illuminated);
+      const intensity = collector.illuminationIntensity || 0;
+
+      ctx.save();
+
+      // Subtle motion rail guide showing the collector's floating patrol path
+      if (trackHalfW > 4) {
+        ctx.save();
+        ctx.strokeStyle = isLit
+          ? 'rgba(255, 218, 118, 0.28)'
+          : 'rgba(180, 198, 224, 0.16)';
+        ctx.lineWidth = 1.2 * scale;
+        ctx.setLineDash([4 * scale, 6 * scale]);
+        ctx.beginPath();
+        ctx.moveTo(baseX - trackHalfW, baseY);
+        ctx.lineTo(baseX + trackHalfW, baseY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Active illumination bloom when hit by a reflected sunlight ray
+      if (isLit) {
+        const pulse = 1 + Math.sin(elapsedTime * 5) * 0.08;
+        const glowRadius = radius * 2.35 * pulse;
+        const bloom = ctx.createRadialGradient(x, y, coreRadius * 0.4, x, y, glowRadius);
+        bloom.addColorStop(0, `rgba(255, 250, 214, ${0.72 * intensity})`);
+        bloom.addColorStop(0.35, `rgba(255, 206, 84, ${0.48 * intensity})`);
+        bloom.addColorStop(0.7, `rgba(245, 146, 46, ${0.2 * intensity})`);
+        bloom.addColorStop(1, 'rgba(245, 146, 46, 0)');
+        ctx.fillStyle = bloom;
+        ctx.beginPath();
+        ctx.arc(x, y, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Outer sandstone & bronze collector ring
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(elapsedTime * (isLit ? 0.65 : 0.15));
+
+      ctx.fillStyle = isLit ? '#6b4423' : '#3d2a1c';
+      ctx.strokeStyle = isLit ? '#ffe694' : 'rgba(214, 170, 108, 0.55)';
+      ctx.lineWidth = (isLit ? 2.4 : 1.6) * scale;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 4 cardinal glyph prongs on the ring
+      for (let p = 0; p < 4; p += 1) {
+        const angle = (p * Math.PI) / 2;
+        const px = Math.cos(angle) * radius;
+        const py = Math.sin(angle) * radius;
+        ctx.fillStyle = isLit ? '#fff1b5' : '#9c7853';
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2 * scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Inner solar receiver core
+      const coreGrad = ctx.createRadialGradient(
+        x - coreRadius * 0.25,
+        y - coreRadius * 0.25,
+        1,
+        x,
+        y,
+        coreRadius
+      );
+      if (isLit) {
+        coreGrad.addColorStop(0, '#ffffff');
+        coreGrad.addColorStop(0.45, '#ffe88a');
+        coreGrad.addColorStop(1, '#f09c2b');
+      } else {
+        coreGrad.addColorStop(0, '#365066');
+        coreGrad.addColorStop(0.65, '#1d2d3d');
+        coreGrad.addColorStop(1, '#101a26');
+      }
+
+      ctx.shadowColor = isLit ? 'rgba(255, 224, 118, 0.9)' : 'rgba(0, 0, 0, 0.4)';
+      ctx.shadowBlur = (isLit ? 16 : 6) * scale;
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(x, y, coreRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Label tag above the collector
+      const labelY = y - radius - 12 * scale;
+      ctx.font = `700 ${Math.max(10, Math.round(11 * scale))}px ui-monospace, SFMono-Regular, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isLit ? '#fff3bf' : '#d8c2a3';
+      ctx.fillText(
+        isLit ? `${collector.label} • LIT` : collector.label,
+        x,
+        labelY
+      );
+
+      ctx.restore();
     }
 
     drawAtmosphericLighting(metrics) {
@@ -1047,6 +1182,7 @@
       const elapsedTime = frameState.elapsedTime || 0;
       const state = frameState.state || 'menu';
       const heliostats = frameState.heliostats || [];
+      const collectors = frameState.collectors || [];
       const rays = frameState.rays || [];
       const metrics = this.getSceneMetrics(frameState.sun);
 
@@ -1059,6 +1195,7 @@
       const court = this.drawSandstoneCourt(metrics, elapsedTime);
       this.drawSandstonePillars(metrics, court, elapsedTime);
       this.drawHeliostats(metrics, heliostats, elapsedTime);
+      this.drawCollectors(metrics, collectors, elapsedTime);
       this.drawLightRays(metrics, rays, elapsedTime);
       this.drawAtmosphericLighting(metrics);
       this.drawStateOverlay(metrics, state);
