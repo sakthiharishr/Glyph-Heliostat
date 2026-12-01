@@ -1189,14 +1189,15 @@
       ctx.restore();
     }
 
-    drawStateOverlay(metrics, state, daylight = {}) {
+    drawStateOverlay(metrics, state, daylight = {}, level = null, collectors = []) {
       const { ctx } = this;
       const { width, height } = metrics;
       const centerX = width * 0.5;
-      const bannerY = Math.max(46, height * 0.13);
-      const titleSize = Math.max(18, Math.min(30, Math.round(width * 0.032)));
+      const bannerY = Math.max(42, height * 0.11);
+      const titleSize = Math.max(17, Math.min(28, Math.round(width * 0.03)));
       const subtitleSize = Math.max(11, Math.min(14, Math.round(width * 0.015)));
 
+      const levelPrefix = level?.number ? `Level ${level.number} (${level.name})` : 'Sanctuary';
       const timeLabel = daylight.timeOfDay
         ? `${daylight.timeOfDay} (${daylight.clock || ''})`
         : 'Daylight Active';
@@ -1204,11 +1205,11 @@
 
       const stateLabels = {
         boot: 'Initializing Sanctuary...',
-        menu: 'Sandstone Monolith Court — Ready',
-        playing: `${timeLabel} — Illumination ${illumPct}%`,
-        paused: `Simulation Paused — ${timeLabel}`,
-        level_complete: `Daylight Complete — ${illumPct}% Illumination Achieved`,
-        game_over: `Daylight Lost — ${illumPct}% Illumination`,
+        menu: `${levelPrefix} — Ready`,
+        playing: `${levelPrefix} • ${timeLabel} • Illumination ${illumPct}%`,
+        paused: `${levelPrefix} • Paused (${timeLabel})`,
+        level_complete: `${levelPrefix} Complete — ${illumPct}% Illumination`,
+        game_over: `${levelPrefix} Incomplete — ${illumPct}% Illumination`,
       };
 
       const subtitle = stateLabels[state] || 'Ready';
@@ -1229,6 +1230,60 @@
       ctx.font = `500 ${subtitleSize}px system-ui, -apple-system, sans-serif`;
       ctx.fillText(subtitle, centerX, bannerY + titleSize * 0.85);
       ctx.restore();
+
+      // Live actionable feedback bar at bottom-center of court during active play
+      if (state === 'playing' && Array.isArray(collectors) && collectors.length > 0) {
+        const litCount = collectors.reduce((acc, c) => acc + (c.illuminated ? 1 : 0), 0);
+        const total = collectors.length;
+        const tol = daylight.toleranceRemaining ?? 1;
+
+        let cueText = '';
+        let borderColor = 'rgba(232, 185, 118, 0.45)';
+        let textColor = '#f7dfba';
+
+        if (litCount === total) {
+          cueText = `${litCount}/${total} Collectors Lit — Solar Resonance Building`;
+          borderColor = 'rgba(126, 247, 178, 0.65)';
+          textColor = '#bafae0';
+        } else if (litCount > 0) {
+          const unlitLabels = collectors
+            .filter((c) => !c.illuminated)
+            .map((c) => c.label)
+            .join(', ');
+          cueText = `${litCount}/${total} Collectors Lit — Align Beam onto ${unlitLabels}`;
+          borderColor = 'rgba(255, 214, 108, 0.65)';
+          textColor = '#ffe9a8';
+        } else if (tol < 0.45) {
+          cueText = 'Warning: No Collectors Lit — Adjust H1 & H2 Immediately';
+          borderColor = 'rgba(255, 126, 95, 0.8)';
+          textColor = '#ffbcb0';
+        } else {
+          cueText = 'Objective: Rotate H1 & H2 to Illuminate Moving Collectors C1 & C2';
+        }
+
+        const scale = Math.max(0.75, Math.min(1.2, width / 960));
+        const pillY = height * 0.905;
+        ctx.save();
+        ctx.font = `600 ${Math.max(11, Math.round(12 * scale))}px system-ui, -apple-system, sans-serif`;
+        const textW = ctx.measureText ? ctx.measureText(cueText).width : cueText.length * 6.5;
+        const pillW = Math.min(width * 0.9, textW + 24 * scale);
+        const pillH = 24 * scale;
+
+        ctx.fillStyle = 'rgba(20, 13, 8, 0.8)';
+        ctx.beginPath();
+        this.drawRoundedRect(centerX - pillW / 2, pillY - pillH / 2, pillW, pillH, 12 * scale);
+        ctx.fill();
+
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cueText, centerX, pillY);
+        ctx.restore();
+      }
     }
 
     render(frameState = {}) {
@@ -1240,6 +1295,7 @@
       const elapsedTime = frameState.elapsedTime || 0;
       const state = frameState.state || 'menu';
       const daylight = frameState.daylight || {};
+      const level = frameState.level || null;
       const heliostats = frameState.heliostats || [];
       const collectors = frameState.collectors || [];
       const rays = frameState.rays || [];
@@ -1257,7 +1313,7 @@
       this.drawCollectors(metrics, collectors, elapsedTime);
       this.drawLightRays(metrics, rays, elapsedTime);
       this.drawAtmosphericLighting(metrics);
-      this.drawStateOverlay(metrics, state, daylight);
+      this.drawStateOverlay(metrics, state, daylight, level, collectors);
     }
   }
 

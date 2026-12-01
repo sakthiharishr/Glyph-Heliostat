@@ -178,6 +178,8 @@
       this.renderer = new ns.Renderer(canvas);
 
       this.state = GameState.BOOT;
+      this.currentLevelIndex = 0;
+      this.currentLevel = null;
       this.initialized = false;
       this.running = false;
       this.rafId = null;
@@ -190,42 +192,51 @@
       this._resizeRaf = null;
       this._onWindowResize = this.scheduleResize.bind(this);
       this._tick = this.loop.bind(this);
+      this._onPrimaryOverlayAction = this.handlePrimaryOverlayAction.bind(this);
+      this._onSecondaryOverlayAction = this.restartLevel.bind(this);
+      this._overlayBound = false;
     }
 
     init(config = {}) {
-      this.wind.init(config.wind);
-      this.heliostats.init(config.heliostats);
-      this.daylight.init(config.daylight);
-      this.collectors.init({
-        ...(config.collectors || {}),
-        targetDuration: this.daylight.getTargetDurationPerCollector(),
-      });
-      this.crystals.init(config.crystals);
+      this.bindResize();
+      this.bindOverlayControls();
+
       this.input.init({
         hitTest: (x, y) =>
           this.heliostats.hitTest(x, y, this.renderer.width, this.renderer.height),
         onSelect: (id) => {
-          if (this.state === GameState.PAUSED) return;
+          if (this.state !== GameState.PLAYING) return;
           this.heliostats.select(id);
           this.updateMirrorReadout();
         },
         onSelectIndex: (index) => {
-          if (this.state === GameState.PAUSED) return;
+          if (this.state !== GameState.PLAYING) return;
           this.heliostats.selectByIndex(index);
           this.updateMirrorReadout();
         },
         onSelectNext: () => {
-          if (this.state === GameState.PAUSED) return;
+          if (this.state !== GameState.PLAYING) return;
           this.heliostats.selectNext();
           this.updateMirrorReadout();
         },
         onRotateTo: (id, angle) => {
-          if (this.state === GameState.PAUSED) return;
+          if (this.state !== GameState.PLAYING) return;
           this.heliostats.setAngle(id, angle);
           this.updateReflections();
           this.updateMirrorReadout();
         },
+        onTogglePause: () => {
+          this.togglePause();
+        },
+        onRestart: () => {
+          this.restartLevel();
+        },
+        onStartOrContinue: () => {
+          this.handlePrimaryOverlayAction();
+        },
       });
+
+      this.loadLevel(0, config);
 
       this.initialized =
         Boolean(this.levels) &&
@@ -236,17 +247,65 @@
         this.input.initialized &&
         this.renderer.initialized;
 
-      this.bindResize();
-      this.handleResize();
-
       if (this.initialized) {
         this.setState(GameState.MENU);
-        this.updateMirrorReadout();
-        this.updateCollectorReadout();
-        this.updateDaylightReadout();
       }
 
       return this.initialized;
+    }
+
+    loadLevel(index = 0, overrides = {}) {
+      const levelDef = this.levels?.getByIndex?.(index) || {};
+      this.currentLevelIndex = index;
+      this.currentLevel = levelDef;
+
+      const windConfig = overrides.wind || levelDef.wind;
+      const heliostatConfig = overrides.heliostats || levelDef.heliostats;
+      const daylightConfig = overrides.daylight || levelDef.daylight;
+      const collectorConfig = overrides.collectors || levelDef.collectors;
+      const crystalConfig = overrides.crystals || levelDef.crystals;
+
+      this.wind.init(windConfig);
+      this.heliostats.init(heliostatConfig);
+      this.daylight.init(daylightConfig);
+      this.collectors.init({
+        ...(collectorConfig || {}),
+        targetDuration: this.daylight.getTargetDurationPerCollector(),
+      });
+      this.crystals.init(crystalConfig);
+
+      this.handleResize();
+      this.updateMirrorReadout();
+      this.updateCollectorReadout();
+      this.updateDaylightReadout();
+      this.updateWindReadout();
+    }
+
+    restartLevel() {
+      if (!this.initialized) return;
+      this.loadLevel(this.currentLevelIndex);
+      this.start();
+    }
+
+    togglePause() {
+      if (this.state === GameState.PLAYING) {
+        this.pause();
+      } else if (this.state === GameState.PAUSED) {
+        this.resume();
+      }
+    }
+
+    handlePrimaryOverlayAction() {
+      if (this.state === GameState.MENU) {
+        this.start();
+      } else if (this.state === GameState.PAUSED) {
+        this.resume();
+      } else if (
+        this.state === GameState.LEVEL_COMPLETE ||
+        this.state === GameState.GAME_OVER
+      ) {
+        this.restartLevel();
+      }
     }
 
     start() {
@@ -263,6 +322,7 @@
 
       this.state = nextState;
       this.updateStatusReadout();
+      this.updateOverlay();
 
       if (!this.running) {
         this.render();
@@ -421,12 +481,137 @@
       mirrorEl.textContent = `${selected.label} • ${this.heliostats.formatAngleDegrees(selected)}`;
     }
 
+    updateWindReadout() {
+      const windEl = global.document?.getElementById('wind-readout');
+      if (!windEl) return;
+      windEl.textContent = this.wind.getReadout();
+    }
+
+    bindOverlayControls() {
+      if (this._overlayBound) return;
+      const doc = global.document;
+      if (!doc) return;
+
+      const primaryBtn = doc.getElementById('overlay-primary-btn');
+      const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+      primaryBtn?.addEventListener?.('click', this._onPrimaryOverlayAction);
+      secondaryBtn?.addEventListener?.('click', this._onSecondaryOverlayAction);
+      this._overlayBound = true;
+    }
+
+    unbindOverlayControls() {
+      if (!this._overlayBound) return;
+      const doc = global.document;
+      if (!doc) return;
+
+      const primaryBtn = doc.getElementById('overlay-primary-btn');
+      const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+      primaryBtn?.removeEventListener?.('click', this._onPrimaryOverlayAction);
+      secondaryBtn?.removeEventListener?.('click', this._onSecondaryOverlayAction);
+      this._overlayBound = false;
+    }
+
+    updateOverlay() {
+      const doc = global.document;
+      const overlay = doc?.getElementById('stage-overlay');
+      if (!overlay) return;
+
+      if (this.state === GameState.PLAYING || this.state === GameState.BOOT) {
+        overlay.hidden = true;
+        return;
+      }
+
+      overlay.hidden = false;
+
+      const kickerEl = doc.getElementById('overlay-kicker');
+      const titleEl = doc.getElementById('overlay-title');
+      const bodyEl = doc.getElementById('overlay-body');
+      const statsEl = doc.getElementById('overlay-stats');
+      const primaryBtn = doc.getElementById('overlay-primary-btn');
+      const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+
+      const levelLabel = this.currentLevel?.number
+        ? `Level ${this.currentLevel.number} • ${this.currentLevel.name}`
+        : 'Level 1 • Dawn Sanctuary';
+      const snap = this.daylight.getSnapshot();
+      const illumPct = Math.round(snap.overallProgress * 100);
+      const collectorBreakdown = this.collectors
+        .getAll()
+        .map((c) => `${c.label}: ${Math.round((c.illuminationProgress || 0) * 100)}%`)
+        .join(' • ');
+
+      if (this.state === GameState.MENU) {
+        if (kickerEl) kickerEl.textContent = levelLabel;
+        if (titleEl) titleEl.textContent = 'Align the Twin Heliostats';
+        if (bodyEl) {
+          bodyEl.textContent =
+            this.currentLevel?.objective ||
+            'Rotate mirrors H1 and H2 to keep both moving solar collectors illuminated through the day.';
+        }
+        if (statsEl) {
+          statsEl.textContent = `Wind: ${this.wind.getReadout()} • Day Length: ${snap.dayDuration}s • Click/Drag or A/D, ←/→`;
+        }
+        if (primaryBtn) primaryBtn.textContent = 'Begin Daylight';
+        if (secondaryBtn) secondaryBtn.hidden = true;
+        return;
+      }
+
+      if (this.state === GameState.PAUSED) {
+        if (kickerEl) kickerEl.textContent = `${levelLabel} • Paused`;
+        if (titleEl) titleEl.textContent = 'Simulation Paused';
+        if (bodyEl) {
+          bodyEl.textContent = 'Resume alignment or restart the simulated daylight cycle.';
+        }
+        if (statsEl) {
+          statsEl.textContent = `${snap.timeOfDay} (${snap.clock}) • Illumination: ${illumPct}% • ${collectorBreakdown}`;
+        }
+        if (primaryBtn) primaryBtn.textContent = 'Resume';
+        if (secondaryBtn) {
+          secondaryBtn.textContent = 'Restart Level 1';
+          secondaryBtn.hidden = false;
+        }
+        return;
+      }
+
+      if (this.state === GameState.LEVEL_COMPLETE) {
+        if (kickerEl) kickerEl.textContent = `${levelLabel} • Complete`;
+        if (titleEl) titleEl.textContent = 'Sanctuary Illuminated!';
+        if (bodyEl) {
+          bodyEl.textContent =
+            'You kept the moving collectors energized across the desert day.';
+        }
+        if (statsEl) {
+          statsEl.textContent = `Illumination: ${illumPct}% • ${collectorBreakdown} • Remaining Daylight: ${snap.remainingSeconds}s`;
+        }
+        if (primaryBtn) primaryBtn.textContent = 'Replay Level 1';
+        if (secondaryBtn) secondaryBtn.hidden = true;
+        return;
+      }
+
+      if (this.state === GameState.GAME_OVER) {
+        const lostByTolerance = snap.toleranceRemaining <= 0;
+        if (kickerEl) kickerEl.textContent = `${levelLabel} • Incomplete`;
+        if (titleEl) titleEl.textContent = 'Daylight Lost';
+        if (bodyEl) {
+          bodyEl.textContent = lostByTolerance
+            ? 'Collectors remained unlit beyond the allowed tolerance window.'
+            : 'The sun set before reaching the target illumination level.';
+        }
+        if (statsEl) {
+          statsEl.textContent = `Illumination: ${illumPct}% • ${collectorBreakdown}`;
+        }
+        if (primaryBtn) primaryBtn.textContent = 'Retry Level 1';
+        if (secondaryBtn) secondaryBtn.hidden = true;
+      }
+    }
+
     render() {
       this.renderer.render({
         state: this.state,
         elapsedTime: this.elapsedTime,
         deltaTime: this.deltaTime,
         frameCount: this.frameCount,
+        level: this.currentLevel,
         sun: this.getSunScreenPosition(),
         daylight: this.daylight.getSnapshot(),
         heliostats: this.heliostats.getAll(),
@@ -487,6 +672,7 @@
 
     destroy() {
       this.stopLoop();
+      this.unbindOverlayControls();
       if (this._resizeObserver) {
         this._resizeObserver.disconnect();
         this._resizeObserver = null;

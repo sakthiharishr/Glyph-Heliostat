@@ -61,10 +61,31 @@
       <canvas id="game-canvas" aria-label="Glyph Heliostat Game Canvas">
         Your browser does not support HTML5 Canvas.
       </canvas>
+
+      <div id="stage-overlay" class="stage-overlay" role="dialog" aria-live="polite">
+        <div class="overlay-card">
+          <p id="overlay-kicker" class="overlay-kicker">Level 1 &bull; Dawn Sanctuary</p>
+          <h2 id="overlay-title" class="overlay-title">Align the Twin Heliostats</h2>
+          <p id="overlay-body" class="overlay-body">
+            Rotate mirrors H1 and H2 to keep both moving solar collectors illuminated through the simulated day.
+          </p>
+          <p id="overlay-stats" class="overlay-stats">
+            Controls: Click &amp; drag or A/D, &larr;/&rarr; to rotate &bull; 1/2 or Tab to switch &bull; Calm desert air
+          </p>
+          <div class="overlay-actions">
+            <button id="overlay-primary-btn" type="button" class="overlay-btn overlay-btn--primary">
+              Begin Daylight
+            </button>
+            <button id="overlay-secondary-btn" type="button" class="overlay-btn overlay-btn--secondary" hidden>
+              Restart Level 1
+            </button>
+          </div>
+        </div>
+      </div>
     </main>
 
     <footer class="hud-footer">
-      <span class="footer-note">Click &amp; drag mirror or use A / D, &larr; / &rarr; to rotate &bull; 1 / 2 or Tab to switch</span>
+      <span class="footer-note">Click/Drag or A/D, &larr;/&rarr; Rotate &bull; 1/2 or Tab Switch &bull; P Pause &bull; R Restart</span>
       <span id="viewport-readout" class="viewport-readout">Canvas: --</span>
     </footer>
   </div>

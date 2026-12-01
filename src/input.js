@@ -106,6 +106,23 @@
       if (event.key === 'Tab') {
         event.preventDefault?.();
         this.callbacks.onSelectNext?.();
+        return;
+      }
+
+      const lowerKey = (event.key || '').toLowerCase();
+      if (lowerKey === 'p' || event.key === 'Escape') {
+        this.callbacks.onTogglePause?.();
+        return;
+      }
+
+      if (lowerKey === 'r') {
+        this.callbacks.onRestart?.();
+        return;
+      }
+
+      if ((event.key === ' ' || event.key === 'Enter') && tagName !== 'BUTTON') {
+        event.preventDefault?.();
+        this.callbacks.onStartOrContinue?.();
       }
     }
 

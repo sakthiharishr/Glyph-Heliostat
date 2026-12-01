@@ -36,8 +36,8 @@
       return;
     }
 
-    game.start();
-    console.info(`[Glyph Heliostat] Loop started in state "${game.state}"`);
+    game.startLoop();
+    console.info(`[Glyph Heliostat] Level 1 ready in state "${game.state}"`);
   }
 
   if (document.readyState === 'loading') {
