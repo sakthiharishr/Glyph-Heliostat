@@ -241,6 +241,7 @@
       this._onSelectLevel1 = this.switchToLevel.bind(this, 0);
       this._onSelectLevel2 = this.switchToLevel.bind(this, 1);
       this._overlayBound = false;
+      this._hudCache = new Map();
     }
 
     init(config = {}) {
@@ -329,6 +330,7 @@
       });
       this.crystals.init(crystalConfig);
 
+      this.input.clearActiveInputs();
       this.handleResize();
       this.updateAllHud();
     }
@@ -537,13 +539,57 @@
       this.updateCollectorReadout();
     }
 
+    _setText(el, key, value) {
+      if (!el) return;
+      if (this._hudCache.get(key) !== value) {
+        this._hudCache.set(key, value);
+        el.textContent = value;
+      }
+    }
+
+    _setWidth(el, key, widthPct) {
+      if (!el?.style) return;
+      const value = `${widthPct}%`;
+      if (this._hudCache.get(key) !== value) {
+        this._hudCache.set(key, value);
+        el.style.width = value;
+      }
+    }
+
+    _setHidden(el, key, hidden) {
+      if (!el) return;
+      const flag = Boolean(hidden);
+      if (this._hudCache.get(key) !== flag) {
+        this._hudCache.set(key, flag);
+        el.hidden = flag;
+      }
+    }
+
+    _setClassFlag(el, key, className, active) {
+      if (!el?.classList) return;
+      const flag = Boolean(active);
+      if (this._hudCache.get(key) !== flag) {
+        this._hudCache.set(key, flag);
+        el.classList.toggle(className, flag);
+      }
+    }
+
+    _setToneClasses(el, key, activeClass, allClasses) {
+      if (!el?.classList) return;
+      if (this._hudCache.get(key) === activeClass) return;
+      this._hudCache.set(key, activeClass);
+      for (let i = 0; i < allClasses.length; i++) {
+        el.classList.toggle(allClasses[i], allClasses[i] === activeClass);
+      }
+    }
+
     updateCollectorReadout() {
       const collectorEl = global.document?.getElementById('collector-readout');
       if (!collectorEl) return;
 
       const total = this.collectors.getAll().length;
       const lit = this.collectors.getIlluminatedCount();
-      collectorEl.textContent = `${lit}/${total} Lit`;
+      this._setText(collectorEl, 'collector-readout', `${lit}/${total} Lit`);
     }
 
     updateDaylightReadout() {
@@ -555,30 +601,15 @@
       const illumPct = Math.round(snap.overallProgress * 100);
       const tolPct = Math.round(snap.toleranceRemaining * 100);
 
-      const daylightEl = doc.getElementById('daylight-readout');
-      if (daylightEl) {
-        daylightEl.textContent = `${snap.timeOfDay} (${snap.clock}) • ${snap.remainingSeconds}s`;
-      }
-
-      const daylightBar = doc.getElementById('daylight-bar');
-      if (daylightBar?.style) {
-        daylightBar.style.width = `${dayPct}%`;
-      }
-
-      const illumEl = doc.getElementById('illumination-readout');
-      if (illumEl) {
-        illumEl.textContent = `${illumPct}%`;
-      }
-
-      const illumBar = doc.getElementById('illumination-bar');
-      if (illumBar?.style) {
-        illumBar.style.width = `${illumPct}%`;
-      }
-
-      const toleranceEl = doc.getElementById('tolerance-readout');
-      if (toleranceEl) {
-        toleranceEl.textContent = `${tolPct}%`;
-      }
+      this._setText(
+        doc.getElementById('daylight-readout'),
+        'daylight-readout',
+        `${snap.timeOfDay} (${snap.clock}) • ${snap.remainingSeconds}s`
+      );
+      this._setWidth(doc.getElementById('daylight-bar'), 'daylight-bar', dayPct);
+      this._setText(doc.getElementById('illumination-readout'), 'illumination-readout', `${illumPct}%`);
+      this._setWidth(doc.getElementById('illumination-bar'), 'illumination-bar', illumPct);
+      this._setText(doc.getElementById('tolerance-readout'), 'tolerance-readout', `${tolPct}%`);
     }
 
     updateMirrorReadout() {
@@ -586,12 +617,10 @@
       if (!mirrorEl) return;
 
       const selected = this.heliostats.getSelected();
-      if (!selected) {
-        mirrorEl.textContent = '--';
-        return;
-      }
-
-      mirrorEl.textContent = `${selected.label} • ${this.heliostats.formatAngleDegrees(selected)}`;
+      const text = selected
+        ? `${selected.label} • ${this.heliostats.formatAngleDegrees(selected)}`
+        : '--';
+      this._setText(mirrorEl, 'mirror-readout', text);
     }
 
     updateLevelReadout() {
@@ -601,7 +630,7 @@
       if (levelEl) {
         const num = this.currentLevel?.number || 1;
         const name = this.currentLevel?.name || 'Dawn Sanctuary';
-        levelEl.textContent = `Level ${num} • ${name}`;
+        this._setText(levelEl, 'level-readout', `Level ${num} • ${name}`);
       }
       this.updateLevelButtons();
     }
@@ -614,11 +643,11 @@
       const snap = this.wind.getSnapshot();
 
       if (windPill) {
-        windPill.hidden = !snap.active;
-        windPill.classList?.toggle('hud-pill--wind-active', Boolean(snap.active));
+        this._setHidden(windPill, 'wind-pill-hidden', !snap.active);
+        this._setClassFlag(windPill, 'wind-pill-active', 'hud-pill--wind-active', snap.active);
       }
       if (windEl) {
-        windEl.textContent = this.wind.getReadout();
+        this._setText(windEl, 'wind-readout', this.wind.getReadout());
       }
     }
 
@@ -629,21 +658,26 @@
       const crystalEl = doc.getElementById('crystal-readout');
 
       if (crystalPill) {
-        crystalPill.hidden = !this.crystals.enabled;
-        crystalPill.classList?.remove('hud-pill--good', 'hud-pill--warn', 'hud-pill--danger');
+        this._setHidden(crystalPill, 'crystal-pill-hidden', !this.crystals.enabled);
+        let toneClass = '';
         if (this.crystals.enabled && this.crystals.crystal) {
           const integrity = this.crystals.crystal.integrity ?? 1;
           if (this.crystals.crystal.shattered || integrity < 0.35) {
-            crystalPill.classList?.add('hud-pill--danger');
+            toneClass = 'hud-pill--danger';
           } else if (integrity < 0.65) {
-            crystalPill.classList?.add('hud-pill--warn');
+            toneClass = 'hud-pill--warn';
           } else {
-            crystalPill.classList?.add('hud-pill--good');
+            toneClass = 'hud-pill--good';
           }
         }
+        this._setToneClasses(crystalPill, 'crystal-pill-tone', toneClass, [
+          'hud-pill--good',
+          'hud-pill--warn',
+          'hud-pill--danger',
+        ]);
       }
       if (crystalEl) {
-        crystalEl.textContent = this.crystals.getReadout();
+        this._setText(crystalEl, 'crystal-readout', this.crystals.getReadout());
       }
     }
 
@@ -651,65 +685,62 @@
       const pauseBtn = global.document?.getElementById('pause-btn');
       if (!pauseBtn) return;
 
-      const canPause = this.state === GameState.PLAYING || this.state === GameState.PAUSED;
-      pauseBtn.disabled = !canPause;
-      pauseBtn.textContent = this.state === GameState.PAUSED ? 'Resume' : 'Pause';
+      const disabled = !(this.state === GameState.PLAYING || this.state === GameState.PAUSED);
+      if (this._hudCache.get('pause-disabled') !== disabled) {
+        this._hudCache.set('pause-disabled', disabled);
+        pauseBtn.disabled = disabled;
+      }
+      this._setText(pauseBtn, 'pause-text', this.state === GameState.PAUSED ? 'Resume' : 'Pause');
     }
 
     updateFeedbackReadout() {
       const feedbackEl = global.document?.getElementById('feedback-readout');
       if (!feedbackEl) return;
 
-      feedbackEl.classList?.remove(
-        'feedback-readout--good',
-        'feedback-readout--warn',
-        'feedback-readout--danger'
-      );
+      let text = '';
+      let toneClass = '';
 
       if (this.state !== GameState.PLAYING) {
-        feedbackEl.textContent =
-          'Click/Drag or A/D, ←/→ Rotate • 1/2/3 or Tab Switch • Q/E Balance • P Pause • R Restart';
-        return;
-      }
-
-      const collectors = this.collectors.getAll();
-      const litCount = this.collectors.getIlluminatedCount();
-      const total = collectors.length;
-      const tol = this.daylight.toleranceRemaining ?? 1;
-      const windSnap = this.wind.getSnapshot();
-
-      if (this.crystals.enabled && (this.crystals.crystal?.integrity ?? 1) < 0.35) {
-        feedbackEl.textContent =
-          'Crystal slipping near edge — balance the tilting beam with Q / E or drag!';
-        feedbackEl.classList?.add('feedback-readout--danger');
-        return;
-      }
-
-      if (windSnap.active) {
-        const dirText = windSnap.direction > 0 ? 'Eastward' : 'Westward';
-        feedbackEl.textContent =
-          `${dirText} wind (${windSnap.speedKnots} kt) active • ${litCount}/${total} collectors lit — re-align mirrors & balance crystal`;
-        feedbackEl.classList?.add('feedback-readout--warn');
-        return;
-      }
-
-      if (litCount === total && total > 0) {
-        feedbackEl.textContent = `${litCount}/${total} collectors illuminated — solar resonance building`;
-        feedbackEl.classList?.add('feedback-readout--good');
-      } else if (litCount > 0) {
-        const unlit = collectors
-          .filter((c) => !c.illuminated)
-          .map((c) => c.label)
-          .join(', ');
-        feedbackEl.textContent = `${litCount}/${total} collectors lit — align beam onto ${unlit}`;
-        feedbackEl.classList?.add('feedback-readout--warn');
-      } else if (tol < 0.45) {
-        feedbackEl.textContent = 'No collectors lit — adjust heliostats immediately!';
-        feedbackEl.classList?.add('feedback-readout--danger');
+        text = 'Click/Drag or A/D, ←/→ Rotate • 1/2/3 or Tab Switch • Q/E Balance • P Pause • R Restart';
       } else {
-        const labels = collectors.map((c) => c.label).join(', ');
-        feedbackEl.textContent = `Align heliostats to illuminate moving collectors (${labels})`;
+        const collectors = this.collectors.getAll();
+        const litCount = this.collectors.getIlluminatedCount();
+        const total = collectors.length;
+        const tol = this.daylight.toleranceRemaining ?? 1;
+        const windSnap = this.wind.getSnapshot();
+
+        if (this.crystals.enabled && (this.crystals.crystal?.integrity ?? 1) < 0.35) {
+          text = 'Crystal slipping near edge — balance the tilting beam with Q / E or drag!';
+          toneClass = 'feedback-readout--danger';
+        } else if (windSnap.active) {
+          const dirText = windSnap.direction > 0 ? 'Eastward' : 'Westward';
+          text = `${dirText} wind (${windSnap.speedKnots} kt) active • ${litCount}/${total} collectors lit — re-align mirrors & balance crystal`;
+          toneClass = 'feedback-readout--warn';
+        } else if (litCount === total && total > 0) {
+          text = `${litCount}/${total} collectors illuminated — solar resonance building`;
+          toneClass = 'feedback-readout--good';
+        } else if (litCount > 0) {
+          const unlit = collectors
+            .filter((c) => !c.illuminated)
+            .map((c) => c.label)
+            .join(', ');
+          text = `${litCount}/${total} collectors lit — align beam onto ${unlit}`;
+          toneClass = 'feedback-readout--warn';
+        } else if (tol < 0.45) {
+          text = 'No collectors lit — adjust heliostats immediately!';
+          toneClass = 'feedback-readout--danger';
+        } else {
+          const labels = collectors.map((c) => c.label).join(', ');
+          text = `Align heliostats to illuminate moving collectors (${labels})`;
+        }
       }
+
+      this._setText(feedbackEl, 'feedback-readout', text);
+      this._setToneClasses(feedbackEl, 'feedback-tone', toneClass, [
+        'feedback-readout--good',
+        'feedback-readout--warn',
+        'feedback-readout--danger',
+      ]);
     }
 
     updateLevelButtons() {
@@ -763,6 +794,7 @@
       l1Btn?.removeEventListener?.('click', this._onSelectLevel1);
       l2Btn?.removeEventListener?.('click', this._onSelectLevel2);
       this._overlayBound = false;
+      this._hudCache = new Map();
     }
 
     updateOverlay() {
@@ -988,6 +1020,7 @@
       }
       global.removeEventListener('resize', this._onWindowResize);
       this.input.destroy();
+      this._hudCache.clear();
     }
   }
 

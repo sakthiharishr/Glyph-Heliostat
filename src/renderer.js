@@ -15,6 +15,9 @@
       this.width = 0;
       this.height = 0;
       this.dpr = 1;
+      this._staticCache = null;
+      this._pillarsCache = null;
+      this._sortedHeliostats = [];
     }
 
     resize() {
@@ -153,7 +156,15 @@
       }
       ctx.restore();
 
-      // Solar disc
+      // Crisp solar disc with soft additive bloom halo (avoids expensive shadowBlur filter)
+      const bloomGrad = ctx.createRadialGradient(sunX, sunY, sunRadius * 0.75, sunX, sunY, sunRadius * 1.65);
+      bloomGrad.addColorStop(0, 'rgba(255, 214, 110, 0.55)');
+      bloomGrad.addColorStop(1, 'rgba(255, 214, 110, 0)');
+      ctx.fillStyle = bloomGrad;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunRadius * 1.65, 0, Math.PI * 2);
+      ctx.fill();
+
       const discGrad = ctx.createRadialGradient(
         sunX - sunRadius * 0.2,
         sunY - sunRadius * 0.2,
@@ -166,8 +177,6 @@
       discGrad.addColorStop(0.65, '#ffe596');
       discGrad.addColorStop(1, '#f5b642');
 
-      ctx.shadowColor = 'rgba(255, 214, 110, 0.8)';
-      ctx.shadowBlur = sunRadius * 0.8;
       ctx.fillStyle = discGrad;
       ctx.beginPath();
       ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
@@ -291,20 +300,31 @@
       ctx.restore();
     }
 
-    drawSandstoneCourt(metrics, elapsedTime) {
-      const { ctx } = this;
+    getCourtBounds(metrics) {
       const { width, height, horizonY } = metrics;
-
       const courtTopY = horizonY + height * 0.075;
       const courtBottomY = height * 0.94;
       const topHalfW = width * 0.31;
       const bottomHalfW = width * 0.45;
       const cx = width * 0.5;
 
-      const tlX = cx - topHalfW;
-      const trX = cx + topHalfW;
-      const blX = cx - bottomHalfW;
-      const brX = cx + bottomHalfW;
+      return {
+        courtTopY,
+        courtBottomY,
+        topHalfW,
+        bottomHalfW,
+        cx,
+        tlX: cx - topHalfW,
+        trX: cx + topHalfW,
+        blX: cx - bottomHalfW,
+        brX: cx + bottomHalfW,
+      };
+    }
+
+    drawSandstoneCourtBase(metrics, court) {
+      const { ctx } = this;
+      const { width, height } = metrics;
+      const { courtTopY, courtBottomY, tlX, trX, blX, brX, cx } = court;
 
       ctx.save();
 
@@ -344,7 +364,7 @@
       ctx.closePath();
       ctx.fill();
 
-      // Clip interior for clean perspective stone paving seams & central glyph inlay
+      // Clip interior for clean perspective stone paving seams
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(tlX, courtTopY);
@@ -354,7 +374,6 @@
       ctx.closePath();
       ctx.clip();
 
-      // Perspective paving joints
       ctx.strokeStyle = 'rgba(92, 50, 20, 0.35)';
       ctx.lineWidth = 1.2;
 
@@ -389,15 +408,6 @@
         ctx.stroke();
         ctx.strokeStyle = 'rgba(92, 50, 20, 0.35)';
       }
-
-      // Ancient central carved sun-glyph medallion in perspective
-      this.drawCourtGlyphMedallion(cx, (courtTopY + courtBottomY) * 0.51, bottomHalfW * 0.34, elapsedTime);
-
-      // Level 2 advanced stepped inner dais & heliostat network conduit channels
-      if (metrics.isAdvanced) {
-        this.drawAdvancedNetworkCourt(metrics, { courtTopY, courtBottomY, tlX, trX, blX, brX, cx }, elapsedTime);
-      }
-
       ctx.restore();
 
       // Crisp sunlit outer rim highlight
@@ -412,8 +422,84 @@
       ctx.stroke();
 
       ctx.restore();
+    }
 
-      return { courtTopY, courtBottomY, tlX, trX, blX, brX, cx };
+    drawSandstoneCourtDetails(metrics, court, elapsedTime) {
+      const { ctx } = this;
+      const { courtTopY, courtBottomY, bottomHalfW, tlX, trX, blX, brX, cx } = court;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(tlX, courtTopY);
+      ctx.lineTo(trX, courtTopY);
+      ctx.lineTo(brX, courtBottomY);
+      ctx.lineTo(blX, courtBottomY);
+      ctx.closePath();
+      ctx.clip();
+
+      // Ancient central carved sun-glyph medallion in perspective
+      this.drawCourtGlyphMedallion(cx, (courtTopY + courtBottomY) * 0.51, bottomHalfW * 0.34, elapsedTime);
+
+      // Level 2 advanced stepped inner dais & heliostat network conduit channels
+      if (metrics.isAdvanced) {
+        this.drawAdvancedNetworkCourt(metrics, court, elapsedTime);
+      }
+      ctx.restore();
+    }
+
+    drawStaticSceneLayer(metrics, isAdvanced) {
+      const court = this.getCourtBounds(metrics);
+      const { width, height } = metrics;
+      const dpr = this.dpr || 1;
+      const cacheKey = `${width}|${height}|${dpr}|${isAdvanced ? 1 : 0}`;
+      const canUseOffscreen = typeof global.document?.createElement === 'function' && width > 0 && height > 0;
+
+      if (!canUseOffscreen) {
+        this.drawDistantLandscape(metrics, isAdvanced);
+        this.drawSandyGround(metrics);
+        this.drawSandstoneCourtBase(metrics, court);
+        return court;
+      }
+
+      if (!this._staticCache || this._staticCache.key !== cacheKey) {
+        const offCanvas = global.document.createElement('canvas');
+        offCanvas.width = Math.max(1, Math.round(width * dpr));
+        offCanvas.height = Math.max(1, Math.round(height * dpr));
+        const offCtx = offCanvas.getContext ? offCanvas.getContext('2d') : null;
+
+        if (!offCtx) {
+          this.drawDistantLandscape(metrics, isAdvanced);
+          this.drawSandyGround(metrics);
+          this.drawSandstoneCourtBase(metrics, court);
+          return court;
+        }
+
+        offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const mainCtx = this.ctx;
+        this.ctx = offCtx;
+        try {
+          this.drawDistantLandscape(metrics, isAdvanced);
+          this.drawSandyGround(metrics);
+          this.drawSandstoneCourtBase(metrics, court);
+        } finally {
+          this.ctx = mainCtx;
+        }
+
+        this._staticCache = {
+          key: cacheKey,
+          canvas: offCanvas,
+        };
+      }
+
+      this.ctx.drawImage(this._staticCache.canvas, 0, 0, width, height);
+      return court;
+    }
+
+    drawSandstoneCourt(metrics, elapsedTime) {
+      const court = this.getCourtBounds(metrics);
+      this.drawSandstoneCourtBase(metrics, court);
+      this.drawSandstoneCourtDetails(metrics, court, elapsedTime);
+      return court;
     }
 
     drawAdvancedNetworkCourt(metrics, court, elapsedTime) {
@@ -513,57 +599,63 @@
     drawSandstonePillars(metrics, court, elapsedTime, isAdvanced = false) {
       const { width, height, sunX, sunY } = metrics;
       const { courtTopY, courtBottomY, tlX, trX, blX, brX } = court;
+      const cacheKey = `${width}|${height}|${courtTopY}|${isAdvanced ? 1 : 0}`;
+      let pillars = this._pillarsCache?.key === cacheKey ? this._pillarsCache.pillars : null;
 
-      // Four framing monoliths: two rear court obelisks, two foreground sandstone pillars
-      const pillars = [
-        {
-          x: tlX + width * 0.025,
-          y: courtTopY + (courtBottomY - courtTopY) * 0.06,
-          baseW: Math.max(18, width * 0.028),
-          height: height * 0.21,
-          scale: 0.85,
-        },
-        {
-          x: trX - width * 0.025,
-          y: courtTopY + (courtBottomY - courtTopY) * 0.06,
-          baseW: Math.max(18, width * 0.028),
-          height: height * 0.21,
-          scale: 0.85,
-        },
-        {
-          x: blX + width * 0.045,
-          y: courtBottomY - (courtBottomY - courtTopY) * 0.16,
-          baseW: Math.max(26, width * 0.04),
-          height: height * 0.33,
-          scale: 1,
-        },
-        {
-          x: brX - width * 0.045,
-          y: courtBottomY - (courtBottomY - courtTopY) * 0.16,
-          baseW: Math.max(26, width * 0.04),
-          height: height * 0.33,
-          scale: 1,
-        },
-      ];
-
-      if (isAdvanced) {
-        pillars.push(
+      if (!pillars) {
+        // Four framing monoliths: two rear court obelisks, two foreground sandstone pillars
+        pillars = [
           {
-            x: tlX - width * 0.015,
-            y: courtTopY + (courtBottomY - courtTopY) * 0.38,
-            baseW: Math.max(22, width * 0.034),
-            height: height * 0.27,
-            scale: 0.92,
+            x: tlX + width * 0.025,
+            y: courtTopY + (courtBottomY - courtTopY) * 0.06,
+            baseW: Math.max(18, width * 0.028),
+            height: height * 0.21,
+            scale: 0.85,
           },
           {
-            x: trX + width * 0.015,
-            y: courtTopY + (courtBottomY - courtTopY) * 0.38,
-            baseW: Math.max(22, width * 0.034),
-            height: height * 0.27,
-            scale: 0.92,
-          }
-        );
-        pillars.sort((a, b) => a.y - b.y);
+            x: trX - width * 0.025,
+            y: courtTopY + (courtBottomY - courtTopY) * 0.06,
+            baseW: Math.max(18, width * 0.028),
+            height: height * 0.21,
+            scale: 0.85,
+          },
+          {
+            x: blX + width * 0.045,
+            y: courtBottomY - (courtBottomY - courtTopY) * 0.16,
+            baseW: Math.max(26, width * 0.04),
+            height: height * 0.33,
+            scale: 1,
+          },
+          {
+            x: brX - width * 0.045,
+            y: courtBottomY - (courtBottomY - courtTopY) * 0.16,
+            baseW: Math.max(26, width * 0.04),
+            height: height * 0.33,
+            scale: 1,
+          },
+        ];
+
+        if (isAdvanced) {
+          pillars.push(
+            {
+              x: tlX - width * 0.04,
+              y: courtTopY + (courtBottomY - courtTopY) * 0.38,
+              baseW: Math.max(22, width * 0.034),
+              height: height * 0.27,
+              scale: 0.92,
+            },
+            {
+              x: trX + width * 0.04,
+              y: courtTopY + (courtBottomY - courtTopY) * 0.38,
+              baseW: Math.max(22, width * 0.034),
+              height: height * 0.27,
+              scale: 0.92,
+            }
+          );
+          pillars.sort((a, b) => a.y - b.y);
+        }
+
+        this._pillarsCache = { key: cacheKey, pillars };
       }
 
       for (let i = 0; i < pillars.length; i += 1) {
@@ -711,9 +803,14 @@
     drawHeliostats(metrics, heliostats, elapsedTime, interaction = {}) {
       if (!Array.isArray(heliostats) || heliostats.length === 0) return;
 
-      const sorted = [...heliostats].sort(
-        (a, b) => (a.position?.y ?? 0) - (b.position?.y ?? 0)
-      );
+      const sorted = this._sortedHeliostats;
+      sorted.length = heliostats.length;
+      for (let i = 0; i < heliostats.length; i += 1) {
+        sorted[i] = heliostats[i];
+      }
+      if (sorted.length > 1) {
+        sorted.sort((a, b) => (a.position?.y ?? 0) - (b.position?.y ?? 0));
+      }
 
       for (let i = 0; i < sorted.length; i += 1) {
         this.drawSingleHeliostat(metrics, sorted[i], elapsedTime, interaction);
@@ -784,11 +881,17 @@
         const pulse = (isAdjusting ? 0.88 : 0.65) + Math.sin(elapsedTime * (isAdjusting ? 6 : 3.2)) * 0.16;
         ctx.save();
         ctx.strokeStyle = isAdjusting
+          ? `rgba(127, 224, 245, ${pulse * 0.28})`
+          : `rgba(255, 206, 84, ${pulse * 0.25})`;
+        ctx.lineWidth = (isAdjusting ? 6.5 : 5) * scale;
+        ctx.beginPath();
+        ctx.ellipse(x, y + 2 * scale, plinthW * 0.78, plinthH * 1.15, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = isAdjusting
           ? `rgba(142, 240, 255, ${pulse})`
           : `rgba(255, 218, 108, ${pulse})`;
         ctx.lineWidth = (isAdjusting ? 2.8 : 2.2) * scale;
-        ctx.shadowColor = isAdjusting ? 'rgba(127, 224, 245, 0.85)' : 'rgba(255, 206, 84, 0.75)';
-        ctx.shadowBlur = (isAdjusting ? 16 : 12) * scale;
         ctx.beginPath();
         ctx.ellipse(x, y + 2 * scale, plinthW * 0.78, plinthH * 1.15, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -902,12 +1005,12 @@
         ctx.stroke();
 
         // End-stop limit ticks
-        [minA, maxA].forEach((boundAngle) => {
-          ctx.beginPath();
-          ctx.moveTo(x + Math.cos(boundAngle) * (arcRadius - 4 * scale), pivotY + Math.sin(boundAngle) * (arcRadius - 4 * scale));
-          ctx.lineTo(x + Math.cos(boundAngle) * (arcRadius + 4 * scale), pivotY + Math.sin(boundAngle) * (arcRadius + 4 * scale));
-          ctx.stroke();
-        });
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(minA) * (arcRadius - 4 * scale), pivotY + Math.sin(minA) * (arcRadius - 4 * scale));
+        ctx.lineTo(x + Math.cos(minA) * (arcRadius + 4 * scale), pivotY + Math.sin(minA) * (arcRadius + 4 * scale));
+        ctx.moveTo(x + Math.cos(maxA) * (arcRadius - 4 * scale), pivotY + Math.sin(maxA) * (arcRadius - 4 * scale));
+        ctx.lineTo(x + Math.cos(maxA) * (arcRadius + 4 * scale), pivotY + Math.sin(maxA) * (arcRadius + 4 * scale));
+        ctx.stroke();
 
         // Current angle marker dot on the protractor arc
         ctx.fillStyle = '#8ef0ff';
@@ -961,9 +1064,8 @@
       faceGrad.addColorStop(0.75, '#a8eaf7');
       faceGrad.addColorStop(1, '#4ba5c4');
 
-      ctx.shadowColor = isSelected ? 'rgba(155, 242, 255, 0.85)' : 'rgba(135, 230, 250, 0.55)';
-      ctx.shadowBlur = (isSelected ? 14 : 8) * scale;
-      ctx.fillStyle = faceGrad;
+      ctx.strokeStyle = isSelected ? 'rgba(155, 242, 255, 0.34)' : 'rgba(135, 230, 250, 0.18)';
+      ctx.lineWidth = (isSelected ? 4.5 : 2.8) * scale;
       ctx.beginPath();
       this.drawRoundedRect(
         -halfLen + faceInset,
@@ -972,8 +1074,10 @@
         4.8 * scale,
         2 * scale
       );
+      ctx.stroke();
+
+      ctx.fillStyle = faceGrad;
       ctx.fill();
-      ctx.shadowBlur = 0;
 
       // Subtle mirror normal orientation tick (purely structural, not a reflected beam)
       ctx.strokeStyle = isSelected ? 'rgba(205, 250, 255, 0.9)' : 'rgba(175, 244, 255, 0.6)';
@@ -1226,13 +1330,21 @@
         coreGrad.addColorStop(1, '#101a26');
       }
 
-      ctx.shadowColor = isLit ? 'rgba(255, 224, 118, 0.9)' : 'rgba(0, 0, 0, 0.4)';
-      ctx.shadowBlur = (isLit ? 16 : 6) * scale;
+      if (isLit) {
+        const bloomRadius = coreRadius * 1.85;
+        const bloomGrad = ctx.createRadialGradient(x, y, coreRadius * 0.5, x, y, bloomRadius);
+        bloomGrad.addColorStop(0, 'rgba(255, 224, 118, 0.45)');
+        bloomGrad.addColorStop(1, 'rgba(255, 224, 118, 0)');
+        ctx.fillStyle = bloomGrad;
+        ctx.beginPath();
+        ctx.arc(x, y, bloomRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.fillStyle = coreGrad;
       ctx.beginPath();
       ctx.arc(x, y, coreRadius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.shadowBlur = 0;
 
       // Individual collector accumulated illumination progress arc
       const progress = Math.min(1, Math.max(0, collector.illuminationProgress || 0));
@@ -1705,10 +1817,9 @@
       this.clear();
       this.drawDesertSky(metrics, daylight.progress ?? 0.5);
       this.drawSun(metrics, elapsedTime);
-      this.drawDistantLandscape(metrics, isAdvanced);
-      this.drawSandyGround(metrics);
 
-      const court = this.drawSandstoneCourt(metrics, elapsedTime);
+      const court = this.drawStaticSceneLayer(metrics, isAdvanced);
+      this.drawSandstoneCourtDetails(metrics, court, elapsedTime);
       this.drawSandstonePillars(metrics, court, elapsedTime, isAdvanced);
       this.drawHeliostats(metrics, heliostats, elapsedTime, interaction);
       this.drawCrystalAssembly(metrics, crystals, elapsedTime, interaction);
