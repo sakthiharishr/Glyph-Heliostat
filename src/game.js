@@ -12,6 +12,21 @@
     GAME_OVER: 'game_over',
   });
 
+  const VALID_STATE_TRANSITIONS = Object.freeze({
+    [GameState.BOOT]: [GameState.MENU],
+    [GameState.MENU]: [GameState.MENU, GameState.PLAYING],
+    [GameState.PLAYING]: [
+      GameState.PLAYING,
+      GameState.PAUSED,
+      GameState.LEVEL_COMPLETE,
+      GameState.GAME_OVER,
+      GameState.MENU,
+    ],
+    [GameState.PAUSED]: [GameState.PLAYING, GameState.MENU],
+    [GameState.LEVEL_COMPLETE]: [GameState.PLAYING, GameState.MENU],
+    [GameState.GAME_OVER]: [GameState.PLAYING, GameState.MENU],
+  });
+
   const MAX_DELTA_SECONDS = 0.05;
 
   const DaylightConfig = Object.freeze({
@@ -220,6 +235,7 @@
       this._tick = this.loop.bind(this);
       this._onPrimaryOverlayAction = this.handlePrimaryOverlayAction.bind(this);
       this._onSecondaryOverlayAction = this.handleSecondaryOverlayAction.bind(this);
+      this._onPauseAction = this.togglePause.bind(this);
       this._onRestartAction = this.restartLevel.bind(this);
       this._onSelectLevel1 = this.switchToLevel.bind(this, 0);
       this._onSelectLevel2 = this.switchToLevel.bind(this, 1);
@@ -313,12 +329,19 @@
       this.crystals.init(crystalConfig);
 
       this.handleResize();
+      this.updateAllHud();
+    }
+
+    updateAllHud() {
+      this.updateLevelReadout();
       this.updateMirrorReadout();
       this.updateCollectorReadout();
       this.updateDaylightReadout();
       this.updateWindReadout();
       this.updateCrystalReadout();
-      this.updateLevelButtons();
+      this.updateStatusReadout();
+      this.updatePauseButton();
+      this.updateFeedbackReadout();
     }
 
     switchToLevel(index) {
@@ -378,11 +401,18 @@
         throw new Error(`Invalid game state: ${nextState}`);
       }
 
+      const allowed = VALID_STATE_TRANSITIONS[this.state] || [];
+      if (!allowed.includes(nextState)) {
+        throw new Error(`Invalid game state transition: ${this.state} -> ${nextState}`);
+      }
+
       this.state = nextState;
       if (nextState !== GameState.PLAYING) {
         this.input.clearActiveInputs();
       }
       this.updateStatusReadout();
+      this.updatePauseButton();
+      this.updateFeedbackReadout();
       this.updateOverlay();
 
       if (!this.running) {
@@ -407,7 +437,7 @@
     }
 
     pause() {
-      if (this.state === GameState.PLAYING || this.state === GameState.MENU) {
+      if (this.state === GameState.PLAYING) {
         this.setState(GameState.PAUSED);
       }
     }
@@ -464,6 +494,7 @@
         this.updateDaylightReadout();
         this.updateCrystalReadout();
         this.updateWindReadout();
+        this.updateFeedbackReadout();
 
         if (outcome === 'complete') {
           this.setState(GameState.LEVEL_COMPLETE);
@@ -553,16 +584,122 @@
       mirrorEl.textContent = `${selected.label} • ${this.heliostats.formatAngleDegrees(selected)}`;
     }
 
+    updateLevelReadout() {
+      const doc = global.document;
+      if (!doc) return;
+      const levelEl = doc.getElementById('level-readout');
+      if (levelEl) {
+        const num = this.currentLevel?.number || 1;
+        const name = this.currentLevel?.name || 'Dawn Sanctuary';
+        levelEl.textContent = `Level ${num} • ${name}`;
+      }
+      this.updateLevelButtons();
+    }
+
     updateWindReadout() {
-      const windEl = global.document?.getElementById('wind-readout');
-      if (!windEl) return;
-      windEl.textContent = this.wind.getReadout();
+      const doc = global.document;
+      if (!doc) return;
+      const windPill = doc.getElementById('wind-pill');
+      const windEl = doc.getElementById('wind-readout');
+      const snap = this.wind.getSnapshot();
+
+      if (windPill) {
+        windPill.hidden = !snap.active;
+        windPill.classList?.toggle('hud-pill--wind-active', Boolean(snap.active));
+      }
+      if (windEl) {
+        windEl.textContent = this.wind.getReadout();
+      }
     }
 
     updateCrystalReadout() {
-      const crystalEl = global.document?.getElementById('crystal-readout');
-      if (!crystalEl) return;
-      crystalEl.textContent = this.crystals.getReadout();
+      const doc = global.document;
+      if (!doc) return;
+      const crystalPill = doc.getElementById('crystal-pill');
+      const crystalEl = doc.getElementById('crystal-readout');
+
+      if (crystalPill) {
+        crystalPill.hidden = !this.crystals.enabled;
+        crystalPill.classList?.remove('hud-pill--good', 'hud-pill--warn', 'hud-pill--danger');
+        if (this.crystals.enabled && this.crystals.crystal) {
+          const integrity = this.crystals.crystal.integrity ?? 1;
+          if (this.crystals.crystal.shattered || integrity < 0.35) {
+            crystalPill.classList?.add('hud-pill--danger');
+          } else if (integrity < 0.65) {
+            crystalPill.classList?.add('hud-pill--warn');
+          } else {
+            crystalPill.classList?.add('hud-pill--good');
+          }
+        }
+      }
+      if (crystalEl) {
+        crystalEl.textContent = this.crystals.getReadout();
+      }
+    }
+
+    updatePauseButton() {
+      const pauseBtn = global.document?.getElementById('pause-btn');
+      if (!pauseBtn) return;
+
+      const canPause = this.state === GameState.PLAYING || this.state === GameState.PAUSED;
+      pauseBtn.disabled = !canPause;
+      pauseBtn.textContent = this.state === GameState.PAUSED ? 'Resume' : 'Pause';
+    }
+
+    updateFeedbackReadout() {
+      const feedbackEl = global.document?.getElementById('feedback-readout');
+      if (!feedbackEl) return;
+
+      feedbackEl.classList?.remove(
+        'feedback-readout--good',
+        'feedback-readout--warn',
+        'feedback-readout--danger'
+      );
+
+      if (this.state !== GameState.PLAYING) {
+        feedbackEl.textContent =
+          'Click/Drag or A/D, ←/→ Rotate • 1/2/3 or Tab Switch • Q/E Balance • P Pause • R Restart';
+        return;
+      }
+
+      const collectors = this.collectors.getAll();
+      const litCount = this.collectors.getIlluminatedCount();
+      const total = collectors.length;
+      const tol = this.daylight.toleranceRemaining ?? 1;
+      const windSnap = this.wind.getSnapshot();
+
+      if (this.crystals.enabled && (this.crystals.crystal?.integrity ?? 1) < 0.35) {
+        feedbackEl.textContent =
+          'Crystal slipping near edge — balance the tilting beam with Q / E or drag!';
+        feedbackEl.classList?.add('feedback-readout--danger');
+        return;
+      }
+
+      if (windSnap.active) {
+        const dirText = windSnap.direction > 0 ? 'Eastward' : 'Westward';
+        feedbackEl.textContent =
+          `${dirText} wind (${windSnap.speedKnots} kt) active • ${litCount}/${total} collectors lit — re-align mirrors & balance crystal`;
+        feedbackEl.classList?.add('feedback-readout--warn');
+        return;
+      }
+
+      if (litCount === total && total > 0) {
+        feedbackEl.textContent = `${litCount}/${total} collectors illuminated — solar resonance building`;
+        feedbackEl.classList?.add('feedback-readout--good');
+      } else if (litCount > 0) {
+        const unlit = collectors
+          .filter((c) => !c.illuminated)
+          .map((c) => c.label)
+          .join(', ');
+        feedbackEl.textContent = `${litCount}/${total} collectors lit — align beam onto ${unlit}`;
+        feedbackEl.classList?.add('feedback-readout--warn');
+      } else if (tol < 0.45) {
+        feedbackEl.textContent = 'No collectors lit — adjust heliostats immediately!';
+        feedbackEl.classList?.add('feedback-readout--danger');
+      } else {
+        const labels = collectors.map((c) => c.label).join(', ');
+        feedbackEl.textContent = `Align heliostats to illuminate moving collectors (${labels})`;
+      }
     }
 
     updateLevelButtons() {
@@ -581,11 +718,13 @@
 
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+      const pauseBtn = doc.getElementById('pause-btn');
       const restartBtn = doc.getElementById('restart-btn');
       const l1Btn = doc.getElementById('level-1-btn');
       const l2Btn = doc.getElementById('level-2-btn');
       primaryBtn?.addEventListener?.('click', this._onPrimaryOverlayAction);
       secondaryBtn?.addEventListener?.('click', this._onSecondaryOverlayAction);
+      pauseBtn?.addEventListener?.('click', this._onPauseAction);
       restartBtn?.addEventListener?.('click', this._onRestartAction);
       l1Btn?.addEventListener?.('click', this._onSelectLevel1);
       l2Btn?.addEventListener?.('click', this._onSelectLevel2);
@@ -599,11 +738,13 @@
 
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+      const pauseBtn = doc.getElementById('pause-btn');
       const restartBtn = doc.getElementById('restart-btn');
       const l1Btn = doc.getElementById('level-1-btn');
       const l2Btn = doc.getElementById('level-2-btn');
       primaryBtn?.removeEventListener?.('click', this._onPrimaryOverlayAction);
       secondaryBtn?.removeEventListener?.('click', this._onSecondaryOverlayAction);
+      pauseBtn?.removeEventListener?.('click', this._onPauseAction);
       restartBtn?.removeEventListener?.('click', this._onRestartAction);
       l1Btn?.removeEventListener?.('click', this._onSelectLevel1);
       l2Btn?.removeEventListener?.('click', this._onSelectLevel2);

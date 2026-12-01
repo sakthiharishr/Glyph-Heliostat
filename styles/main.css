@@ -51,8 +51,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.55rem 0.9rem;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.75rem;
+  padding: 0.5rem 0.85rem;
   background: var(--surface-glass);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
@@ -105,7 +106,8 @@ body {
 .hud-slots {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .hud-pill {
@@ -117,6 +119,61 @@ body {
   background: var(--surface-pill);
   border: 1px solid var(--border-subtle);
   font-size: 0.78rem;
+}
+
+.hud-pill[hidden] {
+  display: none;
+}
+
+.hud-pill--wind-active {
+  border-color: rgba(255, 206, 98, 0.72);
+  background: rgba(74, 46, 20, 0.88);
+}
+
+.hud-pill--wind-active .hud-value {
+  color: #ffe28c;
+}
+
+.hud-pill--good {
+  border-color: rgba(126, 247, 178, 0.55);
+}
+
+.hud-pill--good .hud-value {
+  color: #bafae0;
+}
+
+.hud-pill--warn {
+  border-color: rgba(255, 206, 98, 0.65);
+}
+
+.hud-pill--warn .hud-value {
+  color: #ffe28c;
+}
+
+.hud-pill--danger {
+  border-color: rgba(255, 126, 95, 0.78);
+  background: rgba(72, 24, 18, 0.85);
+}
+
+.hud-pill--danger .hud-value {
+  color: #ffbcb0;
+}
+
+.feedback-readout {
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+.feedback-readout--good {
+  color: #bafae0;
+}
+
+.feedback-readout--warn {
+  color: #ffe28c;
+}
+
+.feedback-readout--danger {
+  color: #ffbcb0;
 }
 
 .hud-label {
@@ -164,6 +221,12 @@ body {
 
 .hud-action-btn:active {
   transform: translateY(1px);
+}
+
+.hud-action-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
 }
 
 .level-switcher {

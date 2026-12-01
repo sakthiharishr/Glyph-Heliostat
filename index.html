@@ -8,23 +8,23 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <header class="hud-topbar">
+    <header class="hud-topbar" aria-label="Game HUD">
       <div class="brand-group">
         <span class="brand-emblem" aria-hidden="true">&#9728;</span>
         <div class="brand-text">
           <h1 class="app-title">Glyph Heliostat</h1>
-          <span class="app-subtitle">Solar Observatory</span>
+          <span id="level-readout" class="app-subtitle">Level 1 &bull; Dawn Sanctuary</span>
         </div>
       </div>
 
-      <div class="hud-slots" aria-label="HUD status">
+      <div class="hud-slots" aria-label="Gameplay telemetry">
         <div class="hud-pill hud-pill--primary">
           <span class="hud-label">Mirror</span>
-          <span id="mirror-readout" class="hud-value">H1 &bull; +25&deg;</span>
+          <span id="mirror-readout" class="hud-value">H1 &bull; +20&deg;</span>
         </div>
         <div class="hud-pill hud-pill--progress">
-          <span class="hud-label">Daylight</span>
-          <span id="daylight-readout" class="hud-value">0% &bull; 60s</span>
+          <span class="hud-label">Time</span>
+          <span id="daylight-readout" class="hud-value">Dawn (06:00) &bull; 60s</span>
           <span class="hud-meter" aria-hidden="true">
             <span id="daylight-bar" class="hud-meter-fill hud-meter-fill--sun"></span>
           </span>
@@ -44,11 +44,11 @@
           <span class="hud-label">Tolerance</span>
           <span id="tolerance-readout" class="hud-value">100%</span>
         </div>
-        <div class="hud-pill hud-pill--secondary">
+        <div id="wind-pill" class="hud-pill" hidden>
           <span class="hud-label">Wind</span>
-          <span id="wind-readout" class="hud-value">--</span>
+          <span id="wind-readout" class="hud-value">Calm</span>
         </div>
-        <div class="hud-pill hud-pill--secondary">
+        <div id="crystal-pill" class="hud-pill" hidden>
           <span class="hud-label">Crystal</span>
           <span id="crystal-readout" class="hud-value">--</span>
         </div>
@@ -60,6 +60,9 @@
           <button id="level-2-btn" type="button" class="hud-action-btn" title="Load Level 2">L2</button>
         </div>
         <p id="status-readout" class="status-readout">Initializing...</p>
+        <button id="pause-btn" type="button" class="hud-action-btn" title="Pause or Resume (P)">
+          Pause
+        </button>
         <button id="restart-btn" type="button" class="hud-action-btn" title="Restart Current Level (R)">
           Restart
         </button>
@@ -79,7 +82,7 @@
             Rotate mirrors H1 and H2 to keep both moving solar collectors illuminated through the simulated day.
           </p>
           <p id="overlay-stats" class="overlay-stats">
-            Controls: Click &amp; drag or A/D, &larr;/&rarr; to rotate &bull; 1/2 or Tab to switch &bull; Calm desert air
+            Wind: Calm &bull; Day Length: 60s
           </p>
           <div class="overlay-actions">
             <button id="overlay-primary-btn" type="button" class="overlay-btn overlay-btn--primary">
@@ -94,7 +97,9 @@
     </main>
 
     <footer class="hud-footer">
-      <span class="footer-note">Click/Drag or A/D, &larr;/&rarr; Rotate &bull; 1/2/3 or Tab Switch &bull; Q/E Balance &bull; P Pause &bull; R Restart</span>
+      <span id="feedback-readout" class="feedback-readout">
+        Click/Drag or A/D, &larr;/&rarr; Rotate &bull; 1/2/3 or Tab Switch &bull; Q/E Balance &bull; P Pause &bull; R Restart
+      </span>
       <span id="viewport-readout" class="viewport-readout">Canvas: --</span>
     </footer>
   </div>

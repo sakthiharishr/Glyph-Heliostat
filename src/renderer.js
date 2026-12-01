@@ -1524,14 +1524,13 @@
     }
 
     drawWindEffects(metrics, wind, elapsedTime) {
-      if (!wind || !wind.enabled) return;
+      if (!wind || !wind.enabled || !wind.active) return;
 
       const { ctx } = this;
       const { width, height } = metrics;
       const scale = Math.max(0.7, Math.min(1.3, Math.min(width / 960, height / 600)));
       const strength = wind.strength || 0;
       const dir = wind.direction >= 0 ? 1 : -1;
-      const isActive = Boolean(wind.active && strength > 0.06);
 
       ctx.save();
 
@@ -1574,39 +1573,33 @@
       const badgeX = width - badgeW - 14 * scale;
       const badgeY = 14 * scale;
 
-      ctx.fillStyle = isActive ? 'rgba(44, 26, 14, 0.86)' : 'rgba(24, 16, 10, 0.68)';
+      ctx.fillStyle = 'rgba(44, 26, 14, 0.86)';
       ctx.beginPath();
       this.drawRoundedRect(badgeX, badgeY, badgeW, badgeH, 14 * scale);
       ctx.fill();
 
-      ctx.strokeStyle = isActive
-        ? `rgba(255, 206, 98, ${0.55 + strength * 0.4})`
-        : 'rgba(180, 198, 224, 0.25)';
-      ctx.lineWidth = isActive ? 1.5 : 1;
+      ctx.strokeStyle = `rgba(255, 206, 98, ${0.55 + strength * 0.4})`;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       const arrow = dir > 0 ? '>>>' : '<<<';
       const dirLabel = dir > 0 ? 'EAST' : 'WEST';
-      const label = isActive
-        ? `WIND ${dir > 0 ? `${dirLabel} ${arrow}` : `${arrow} ${dirLabel}`} ${wind.speedKnots}KT`
-        : 'WIND: CALM (0 KT)';
+      const label = `WIND ${dir > 0 ? `${dirLabel} ${arrow}` : `${arrow} ${dirLabel}`} ${wind.speedKnots}KT`;
 
-      ctx.fillStyle = isActive ? '#ffe49e' : '#b7c2d4';
+      ctx.fillStyle = '#ffe49e';
       ctx.font = `700 ${Math.max(10, Math.round(10.5 * scale))}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, badgeX + badgeW / 2, badgeY + badgeH / 2);
 
       // 3. Strength meter bar inside the wind indicator
-      if (isActive) {
-        const barW = badgeW - 24 * scale;
-        const barX = badgeX + 12 * scale;
-        const barY = badgeY + badgeH - 5 * scale;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-        ctx.fillRect(barX, barY, barW, 2.5 * scale);
-        ctx.fillStyle = strength > 0.72 ? '#ff9f6e' : '#ffd86b';
-        ctx.fillRect(barX, barY, barW * strength, 2.5 * scale);
-      }
+      const barW = badgeW - 24 * scale;
+      const barX = badgeX + 12 * scale;
+      const barY = badgeY + badgeH - 5 * scale;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.fillRect(barX, barY, barW, 2.5 * scale);
+      ctx.fillStyle = strength > 0.72 ? '#ff9f6e' : '#ffd86b';
+      ctx.fillRect(barX, barY, barW * strength, 2.5 * scale);
 
       ctx.restore();
     }
@@ -1642,13 +1635,18 @@
       ctx.restore();
     }
 
-    drawStateOverlay(metrics, state, daylight = {}, level = null, collectors = [], crystals = null) {
+    drawStateOverlay(metrics, state, daylight = {}, level = null) {
+      // During active gameplay, keep the canvas completely unobstructed; all telemetry lives in the HUD bars.
+      if (state === 'playing') {
+        return;
+      }
+
       const { ctx } = this;
       const { width, height } = metrics;
       const centerX = width * 0.5;
-      const bannerY = Math.max(42, height * 0.11);
-      const titleSize = Math.max(17, Math.min(28, Math.round(width * 0.03)));
-      const subtitleSize = Math.max(11, Math.min(14, Math.round(width * 0.015)));
+      const bannerY = Math.max(36, height * 0.08);
+      const titleSize = Math.max(16, Math.min(24, Math.round(width * 0.025)));
+      const subtitleSize = Math.max(11, Math.min(13, Math.round(width * 0.014)));
 
       const levelPrefix = level?.number ? `Level ${level.number} (${level.name})` : 'Sanctuary';
       const timeLabel = daylight.timeOfDay
@@ -1659,7 +1657,6 @@
       const stateLabels = {
         boot: 'Initializing Sanctuary...',
         menu: `${levelPrefix} — Ready`,
-        playing: `${levelPrefix} • ${timeLabel} • Illumination ${illumPct}%`,
         paused: `${levelPrefix} • Paused (${timeLabel})`,
         level_complete: `${levelPrefix} Complete — ${illumPct}% Illumination`,
         game_over: `${levelPrefix} Incomplete — ${illumPct}% Illumination`,
@@ -1683,65 +1680,6 @@
       ctx.font = `500 ${subtitleSize}px system-ui, -apple-system, sans-serif`;
       ctx.fillText(subtitle, centerX, bannerY + titleSize * 0.85);
       ctx.restore();
-
-      // Live actionable feedback bar at bottom-center of court during active play
-      if (state === 'playing' && Array.isArray(collectors) && collectors.length > 0) {
-        const litCount = collectors.reduce((acc, c) => acc + (c.illuminated ? 1 : 0), 0);
-        const total = collectors.length;
-        const tol = daylight.toleranceRemaining ?? 1;
-
-        let cueText = '';
-        let borderColor = 'rgba(232, 185, 118, 0.45)';
-        let textColor = '#f7dfba';
-
-        if (crystals?.enabled && (crystals.crystal?.integrity ?? 1) < 0.35) {
-          cueText = 'Warning: Crystal Sliding Near Edge — Balance Beam with Q / E or Drag!';
-          borderColor = 'rgba(255, 126, 95, 0.85)';
-          textColor = '#ffbcb0';
-        } else if (litCount === total) {
-          cueText = `${litCount}/${total} Collectors Lit — Solar Resonance Building`;
-          borderColor = 'rgba(126, 247, 178, 0.65)';
-          textColor = '#bafae0';
-        } else if (litCount > 0) {
-          const unlitLabels = collectors
-            .filter((c) => !c.illuminated)
-            .map((c) => c.label)
-            .join(', ');
-          cueText = `${litCount}/${total} Collectors Lit — Align Beam onto ${unlitLabels}`;
-          borderColor = 'rgba(255, 214, 108, 0.65)';
-          textColor = '#ffe9a8';
-        } else if (tol < 0.45) {
-          cueText = 'Warning: No Collectors Lit — Adjust Heliostats Immediately';
-          borderColor = 'rgba(255, 126, 95, 0.8)';
-          textColor = '#ffbcb0';
-        } else {
-          const labels = collectors.map((c) => c.label).join(', ');
-          cueText = `Objective: Align Heliostats to Illuminate Moving Collectors (${labels})`;
-        }
-
-        const scale = Math.max(0.75, Math.min(1.2, width / 960));
-        const pillY = height * 0.905;
-        ctx.save();
-        ctx.font = `600 ${Math.max(11, Math.round(12 * scale))}px system-ui, -apple-system, sans-serif`;
-        const textW = ctx.measureText ? ctx.measureText(cueText).width : cueText.length * 6.5;
-        const pillW = Math.min(width * 0.9, textW + 24 * scale);
-        const pillH = 24 * scale;
-
-        ctx.fillStyle = 'rgba(20, 13, 8, 0.8)';
-        ctx.beginPath();
-        this.drawRoundedRect(centerX - pillW / 2, pillY - pillH / 2, pillW, pillH, 12 * scale);
-        ctx.fill();
-
-        ctx.strokeStyle = borderColor;
-        ctx.lineWidth = 1.3;
-        ctx.stroke();
-
-        ctx.fillStyle = textColor;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(cueText, centerX, pillY);
-        ctx.restore();
-      }
     }
 
     render(frameState = {}) {
@@ -1778,7 +1716,7 @@
       this.drawLightRays(metrics, rays, elapsedTime);
       this.drawWindEffects(metrics, wind, elapsedTime);
       this.drawAtmosphericLighting(metrics);
-      this.drawStateOverlay(metrics, state, daylight, level, collectors, crystals);
+      this.drawStateOverlay(metrics, state, daylight, level);
     }
   }
 
