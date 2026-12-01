@@ -3,9 +3,20 @@
 
   const ns = (global.GlyphHeliostat = global.GlyphHeliostat || {});
 
+  const GameState = Object.freeze({
+    BOOT: 'boot',
+    MENU: 'menu',
+    PLAYING: 'playing',
+    PAUSED: 'paused',
+    LEVEL_COMPLETE: 'level_complete',
+    GAME_OVER: 'game_over',
+  });
+
+  const MAX_DELTA_SECONDS = 0.05;
+
   /**
    * Core game coordinator.
-   * Connects all subsystems, handles responsive canvas updates, and manages lifecycle state.
+   * Connects all subsystems, manages game state, and drives the delta-time animation loop.
    */
   class Game {
     constructor(canvas) {
@@ -17,10 +28,20 @@
       this.crystals = new ns.CrystalSystem();
       this.input = new ns.InputHandler(canvas);
       this.renderer = new ns.Renderer(canvas);
+
+      this.state = GameState.BOOT;
       this.initialized = false;
+      this.running = false;
+      this.rafId = null;
+      this.lastTimestamp = 0;
+      this.elapsedTime = 0;
+      this.deltaTime = 0;
+      this.frameCount = 0;
+
       this._resizeObserver = null;
       this._resizeRaf = null;
       this._onWindowResize = this.scheduleResize.bind(this);
+      this._tick = this.loop.bind(this);
     }
 
     init() {
@@ -42,7 +63,110 @@
       this.bindResize();
       this.handleResize();
 
+      if (this.initialized) {
+        this.setState(GameState.MENU);
+      }
+
       return this.initialized;
+    }
+
+    setState(nextState) {
+      const validStates = Object.values(GameState);
+      if (!validStates.includes(nextState)) {
+        throw new Error(`Invalid game state: ${nextState}`);
+      }
+
+      this.state = nextState;
+      this.updateStatusReadout();
+
+      if (!this.running) {
+        this.render();
+      }
+    }
+
+    startLoop() {
+      if (!this.initialized || this.running) return;
+      this.running = true;
+      this.lastTimestamp = 0;
+      this.rafId = global.requestAnimationFrame(this._tick);
+    }
+
+    stopLoop() {
+      this.running = false;
+      if (this.rafId !== null) {
+        global.cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.lastTimestamp = 0;
+    }
+
+    pause() {
+      if (this.state === GameState.PLAYING || this.state === GameState.MENU) {
+        this.setState(GameState.PAUSED);
+      }
+    }
+
+    resume() {
+      if (this.state === GameState.PAUSED) {
+        this.setState(GameState.PLAYING);
+      }
+    }
+
+    loop(timestamp) {
+      if (!this.running) return;
+
+      const rawDt =
+        this.lastTimestamp === 0 ? 0 : (timestamp - this.lastTimestamp) / 1000;
+      this.lastTimestamp = timestamp;
+
+      const dt = Math.min(Math.max(rawDt, 0), MAX_DELTA_SECONDS);
+      this.deltaTime = dt;
+
+      this.update(dt);
+      this.render();
+
+      this.frameCount += 1;
+      this.rafId = global.requestAnimationFrame(this._tick);
+    }
+
+    update(dt) {
+      if (this.state === GameState.PAUSED) {
+        return;
+      }
+
+      this.elapsedTime += dt;
+
+      if (this.state === GameState.PLAYING) {
+        this.wind.update(dt);
+        this.heliostats.update(dt);
+        this.collectors.update(dt);
+        this.crystals.update(dt);
+      }
+    }
+
+    render() {
+      this.renderer.render({
+        state: this.state,
+        elapsedTime: this.elapsedTime,
+        deltaTime: this.deltaTime,
+        frameCount: this.frameCount,
+      });
+    }
+
+    updateStatusReadout() {
+      const statusEl = global.document?.getElementById('status-readout');
+      if (!statusEl) return;
+
+      const labels = {
+        [GameState.BOOT]: 'Initializing...',
+        [GameState.MENU]: 'Ready • Menu',
+        [GameState.PLAYING]: 'Active • Playing',
+        [GameState.PAUSED]: 'Paused',
+        [GameState.LEVEL_COMPLETE]: 'Level Complete',
+        [GameState.GAME_OVER]: 'Game Over',
+      };
+
+      statusEl.textContent = labels[this.state] || this.state;
     }
 
     bindResize() {
@@ -68,19 +192,18 @@
 
     handleResize() {
       const size = this.renderer.resize();
-      this.renderer.renderStandby(
-        this.initialized
-          ? 'Responsive Canvas Layout Ready'
-          : 'Initialization incomplete'
-      );
+      if (!this.running) {
+        this.render();
+      }
 
-      const viewportEl = document.getElementById('viewport-readout');
+      const viewportEl = global.document?.getElementById('viewport-readout');
       if (viewportEl && size.width > 0 && size.height > 0) {
         viewportEl.textContent = `Canvas: ${size.width}×${size.height} (${size.dpr}x)`;
       }
     }
 
     destroy() {
+      this.stopLoop();
       if (this._resizeObserver) {
         this._resizeObserver.disconnect();
         this._resizeObserver = null;
@@ -94,5 +217,6 @@
     }
   }
 
+  ns.GameState = GameState;
   ns.Game = Game;
 })(window);

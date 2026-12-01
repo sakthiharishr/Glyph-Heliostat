@@ -5,7 +5,7 @@
 
   /**
    * HTML5 Canvas renderer.
-   * Handles responsive DPR-aware sizing and renders the stage backdrop.
+   * Handles responsive DPR-aware sizing and renders the stage and active state.
    */
   class Renderer {
     constructor(canvas) {
@@ -58,7 +58,6 @@
     drawBackdrop() {
       const { ctx, width, height } = this;
 
-      // Sky gradient
       const sky = ctx.createLinearGradient(0, 0, 0, height);
       sky.addColorStop(0, '#070c17');
       sky.addColorStop(0.62, '#0f1b32');
@@ -66,7 +65,6 @@
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, width, height);
 
-      // Subtle solar ambient glow near upper horizon
       const sunX = width * 0.5;
       const sunY = height * 0.28;
       const glowRadius = Math.max(width, height) * 0.45;
@@ -78,7 +76,7 @@
       ctx.fillRect(0, 0, width, height);
     }
 
-    drawObservatoryGrid() {
+    drawObservatoryGrid(elapsedTime) {
       const { ctx, width, height } = this;
       const spacing = 48;
 
@@ -97,21 +95,41 @@
       }
       ctx.stroke();
 
-      // Concentric astrolabe reference rings
+      // Concentric astrolabe reference rings with gentle delta-time rotation
       const cx = width / 2;
       const cy = height * 0.46;
       const baseRadius = Math.min(width, height) * 0.22;
+      const innerAngle = elapsedTime * 0.15;
+      const outerAngle = -elapsedTime * 0.08;
 
-      ctx.strokeStyle = 'rgba(245, 185, 66, 0.14)';
+      ctx.strokeStyle = 'rgba(245, 185, 66, 0.16)';
       ctx.beginPath();
       ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(95, 212, 232, 0.1)';
+      // Cardinal marker ticks rotating smoothly around the inner ring
+      for (let i = 0; i < 4; i += 1) {
+        const angle = innerAngle + (i * Math.PI) / 2;
+        const x1 = cx + Math.cos(angle) * (baseRadius - 5);
+        const y1 = cy + Math.sin(angle) * (baseRadius - 5);
+        const x2 = cx + Math.cos(angle) * (baseRadius + 5);
+        const y2 = cy + Math.sin(angle) * (baseRadius + 5);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(outerAngle);
+      ctx.strokeStyle = 'rgba(95, 212, 232, 0.12)';
       ctx.setLineDash([6, 8]);
       ctx.beginPath();
-      ctx.arc(cx, cy, baseRadius * 1.45, 0, Math.PI * 2);
+      ctx.arc(0, 0, baseRadius * 1.45, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
+
       ctx.restore();
     }
 
@@ -136,22 +154,23 @@
       ctx.restore();
     }
 
-    renderStandby(statusMessage) {
-      if (!this.ctx) return;
-      if (this.width === 0 || this.height === 0) {
-        this.resize();
-      }
-
-      this.clear();
-      this.drawBackdrop();
-      this.drawObservatoryGrid();
-      this.drawTerraceHorizon();
-
+    drawStateOverlay(state) {
       const { ctx, width, height } = this;
       const centerX = width / 2;
       const centerY = height * 0.46;
       const titleSize = Math.max(22, Math.min(38, Math.round(width * 0.04)));
       const subtitleSize = Math.max(12, Math.min(16, Math.round(width * 0.017)));
+
+      const stateLabels = {
+        boot: 'Initializing Observatory...',
+        menu: 'Game Loop Active — Ready for Mechanics',
+        playing: 'Simulation Running',
+        paused: 'Simulation Paused',
+        level_complete: 'Alignment Complete',
+        game_over: 'Resonance Lost',
+      };
+
+      const subtitle = stateLabels[state] || 'Ready';
 
       ctx.save();
       ctx.textAlign = 'center';
@@ -163,8 +182,24 @@
 
       ctx.fillStyle = '#9bb0d3';
       ctx.font = `400 ${subtitleSize}px system-ui, -apple-system, sans-serif`;
-      ctx.fillText(statusMessage, centerX, centerY + 20);
+      ctx.fillText(subtitle, centerX, centerY + 20);
       ctx.restore();
+    }
+
+    render(frameState = {}) {
+      if (!this.ctx) return;
+      if (this.width === 0 || this.height === 0) {
+        this.resize();
+      }
+
+      const elapsedTime = frameState.elapsedTime || 0;
+      const state = frameState.state || 'menu';
+
+      this.clear();
+      this.drawBackdrop();
+      this.drawObservatoryGrid(elapsedTime);
+      this.drawTerraceHorizon();
+      this.drawStateOverlay(state);
     }
   }
 

@@ -9,6 +9,7 @@
     'CrystalSystem',
     'InputHandler',
     'Renderer',
+    'GameState',
     'Game',
   ];
 
@@ -29,12 +30,14 @@
     const ready = game.init();
     ns.instance = game;
 
-    const statusText = ready
-      ? `Ready (${REQUIRED_MODULES.length}/8 modules)`
-      : 'Initialization failed';
+    if (!ready) {
+      if (statusEl) statusEl.textContent = 'Initialization failed';
+      console.error('[Glyph Heliostat] Initialization failed');
+      return;
+    }
 
-    if (statusEl) statusEl.textContent = statusText;
-    console.info(`[Glyph Heliostat] ${statusText}`);
+    game.startLoop();
+    console.info(`[Glyph Heliostat] Loop started in state "${game.state}"`);
   }
 
   if (document.readyState === 'loading') {
