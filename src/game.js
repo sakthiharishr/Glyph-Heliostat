@@ -219,7 +219,10 @@
       this._onWindowResize = this.scheduleResize.bind(this);
       this._tick = this.loop.bind(this);
       this._onPrimaryOverlayAction = this.handlePrimaryOverlayAction.bind(this);
-      this._onSecondaryOverlayAction = this.restartLevel.bind(this);
+      this._onSecondaryOverlayAction = this.handleSecondaryOverlayAction.bind(this);
+      this._onRestartAction = this.restartLevel.bind(this);
+      this._onSelectLevel1 = this.switchToLevel.bind(this, 0);
+      this._onSelectLevel2 = this.switchToLevel.bind(this, 1);
       this._overlayBound = false;
     }
 
@@ -305,6 +308,15 @@
       this.updateCollectorReadout();
       this.updateDaylightReadout();
       this.updateWindReadout();
+      this.updateCrystalReadout();
+      this.updateLevelButtons();
+    }
+
+    switchToLevel(index) {
+      if (!this.initialized && !this.levels?.getByIndex?.(index)) return;
+      if (!this.levels?.getByIndex?.(index)) return;
+      this.loadLevel(index);
+      this.setState(GameState.MENU);
     }
 
     restartLevel() {
@@ -331,6 +343,17 @@
         this.state === GameState.GAME_OVER
       ) {
         this.restartLevel();
+      }
+    }
+
+    handleSecondaryOverlayAction() {
+      if (this.state === GameState.PAUSED) {
+        this.restartLevel();
+      } else if (
+        this.state === GameState.LEVEL_COMPLETE &&
+        this.levels?.getByIndex?.(this.currentLevelIndex + 1)
+      ) {
+        this.switchToLevel(this.currentLevelIndex + 1);
       }
     }
 
@@ -513,6 +536,21 @@
       windEl.textContent = this.wind.getReadout();
     }
 
+    updateCrystalReadout() {
+      const crystalEl = global.document?.getElementById('crystal-readout');
+      if (!crystalEl) return;
+      crystalEl.textContent = this.crystals.getReadout();
+    }
+
+    updateLevelButtons() {
+      const doc = global.document;
+      if (!doc) return;
+      const l1Btn = doc.getElementById('level-1-btn');
+      const l2Btn = doc.getElementById('level-2-btn');
+      l1Btn?.classList?.toggle('hud-action-btn--active', this.currentLevelIndex === 0);
+      l2Btn?.classList?.toggle('hud-action-btn--active', this.currentLevelIndex === 1);
+    }
+
     bindOverlayControls() {
       if (this._overlayBound) return;
       const doc = global.document;
@@ -521,9 +559,13 @@
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
       const restartBtn = doc.getElementById('restart-btn');
+      const l1Btn = doc.getElementById('level-1-btn');
+      const l2Btn = doc.getElementById('level-2-btn');
       primaryBtn?.addEventListener?.('click', this._onPrimaryOverlayAction);
       secondaryBtn?.addEventListener?.('click', this._onSecondaryOverlayAction);
-      restartBtn?.addEventListener?.('click', this._onSecondaryOverlayAction);
+      restartBtn?.addEventListener?.('click', this._onRestartAction);
+      l1Btn?.addEventListener?.('click', this._onSelectLevel1);
+      l2Btn?.addEventListener?.('click', this._onSelectLevel2);
       this._overlayBound = true;
     }
 
@@ -535,9 +577,13 @@
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
       const restartBtn = doc.getElementById('restart-btn');
+      const l1Btn = doc.getElementById('level-1-btn');
+      const l2Btn = doc.getElementById('level-2-btn');
       primaryBtn?.removeEventListener?.('click', this._onPrimaryOverlayAction);
       secondaryBtn?.removeEventListener?.('click', this._onSecondaryOverlayAction);
-      restartBtn?.removeEventListener?.('click', this._onSecondaryOverlayAction);
+      restartBtn?.removeEventListener?.('click', this._onRestartAction);
+      l1Btn?.removeEventListener?.('click', this._onSelectLevel1);
+      l2Btn?.removeEventListener?.('click', this._onSelectLevel2);
       this._overlayBound = false;
     }
 
@@ -563,8 +609,9 @@
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
 
-      const levelLabel = this.currentLevel?.number
-        ? `Level ${this.currentLevel.number} • ${this.currentLevel.name}`
+      const levelNumber = this.currentLevel?.number || 1;
+      const levelLabel = this.currentLevel?.name
+        ? `Level ${levelNumber} • ${this.currentLevel.name}`
         : 'Level 1 • Dawn Sanctuary';
       const snap = this.daylight.getSnapshot();
       const illumPct = Math.round(snap.overallProgress * 100);
@@ -575,14 +622,20 @@
 
       if (this.state === GameState.MENU) {
         if (kickerEl) kickerEl.textContent = levelLabel;
-        if (titleEl) titleEl.textContent = 'Align the Twin Heliostats';
+        if (titleEl) {
+          titleEl.textContent =
+            levelNumber === 2
+              ? 'Master the Advanced Monolith Court'
+              : 'Align the Twin Heliostats';
+        }
         if (bodyEl) {
           bodyEl.textContent =
             this.currentLevel?.objective ||
             'Rotate mirrors H1 and H2 to keep both moving solar collectors illuminated through the day.';
         }
         if (statsEl) {
-          statsEl.textContent = `Wind: ${this.wind.getReadout()} • Day Length: ${snap.dayDuration}s • Click/Drag or A/D, ←/→`;
+          const crystalNote = this.crystals.enabled ? ' • Fragile Crystal Active' : '';
+          statsEl.textContent = `Wind: ${this.wind.getReadout()} • Day Length: ${snap.dayDuration}s${crystalNote}`;
         }
         if (primaryBtn) primaryBtn.textContent = 'Begin Daylight';
         if (secondaryBtn) secondaryBtn.hidden = true;
@@ -600,7 +653,7 @@
         }
         if (primaryBtn) primaryBtn.textContent = 'Resume';
         if (secondaryBtn) {
-          secondaryBtn.textContent = 'Restart Level 1';
+          secondaryBtn.textContent = `Restart Level ${levelNumber}`;
           secondaryBtn.hidden = false;
         }
         return;
@@ -612,13 +665,21 @@
         if (titleEl) titleEl.textContent = 'You Won! Sanctuary Illuminated';
         if (bodyEl) {
           bodyEl.textContent =
-            'Required illumination was successfully maintained for both moving collectors.';
+            'Required illumination was successfully maintained for all moving collectors.';
         }
         if (statsEl) {
           statsEl.textContent = `Illumination: ${illumPct}% • ${collectorBreakdown} • Remaining Daylight: ${snap.remainingSeconds}s`;
         }
-        if (primaryBtn) primaryBtn.textContent = 'Restart Level 1';
-        if (secondaryBtn) secondaryBtn.hidden = true;
+        if (primaryBtn) primaryBtn.textContent = `Restart Level ${levelNumber}`;
+        const nextLevel = this.levels?.getByIndex?.(this.currentLevelIndex + 1);
+        if (secondaryBtn) {
+          if (nextLevel) {
+            secondaryBtn.textContent = `Next: Level ${nextLevel.number}`;
+            secondaryBtn.hidden = false;
+          } else {
+            secondaryBtn.hidden = true;
+          }
+        }
         return;
       }
 
@@ -641,7 +702,7 @@
         if (statsEl) {
           statsEl.textContent = `Illumination: ${illumPct}% • ${collectorBreakdown}`;
         }
-        if (primaryBtn) primaryBtn.textContent = 'Restart Level 1';
+        if (primaryBtn) primaryBtn.textContent = `Restart Level ${levelNumber}`;
         if (secondaryBtn) secondaryBtn.hidden = true;
       }
     }
@@ -657,6 +718,7 @@
         daylight: this.daylight.getSnapshot(),
         heliostats: this.heliostats.getAll(),
         collectors: this.collectors.getAll(),
+        crystals: this.crystals,
         rays: this.heliostats.getRays(),
       });
     }

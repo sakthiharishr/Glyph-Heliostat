@@ -55,8 +55,12 @@
       </div>
 
       <div class="hud-topbar-right">
+        <div class="level-switcher" role="group" aria-label="Level selection">
+          <button id="level-1-btn" type="button" class="hud-action-btn hud-action-btn--active" title="Load Level 1">L1</button>
+          <button id="level-2-btn" type="button" class="hud-action-btn" title="Load Level 2">L2</button>
+        </div>
         <p id="status-readout" class="status-readout">Initializing...</p>
-        <button id="restart-btn" type="button" class="hud-action-btn" title="Restart Level 1 (R)">
+        <button id="restart-btn" type="button" class="hud-action-btn" title="Restart Current Level (R)">
           Restart
         </button>
       </div>
@@ -90,7 +94,7 @@
     </main>
 
     <footer class="hud-footer">
-      <span class="footer-note">Click/Drag or A/D, &larr;/&rarr; Rotate &bull; 1/2 or Tab Switch &bull; P Pause &bull; R Restart</span>
+      <span class="footer-note">Click/Drag or A/D, &larr;/&rarr; Rotate &bull; 1/2/3 or Tab Switch &bull; P Pause &bull; R Restart</span>
       <span id="viewport-readout" class="viewport-readout">Canvas: --</span>
     </footer>
   </div>

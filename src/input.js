@@ -98,7 +98,7 @@
         return;
       }
 
-      if (event.key === '1' || event.key === '2') {
+      if (event.key === '1' || event.key === '2' || event.key === '3') {
         this.callbacks.onSelectIndex?.(Number(event.key) - 1);
         return;
       }

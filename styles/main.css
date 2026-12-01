@@ -166,6 +166,17 @@ body {
   transform: translateY(1px);
 }
 
+.level-switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.hud-action-btn--active {
+  background: linear-gradient(180deg, #f7c75e, #d9962b);
+  color: #1f1308;
+}
+
 .game-container {
   flex: 1 1 auto;
   min-width: 0;

@@ -176,7 +176,7 @@
       ctx.restore();
     }
 
-    drawDistantLandscape(metrics) {
+    drawDistantLandscape(metrics, isAdvanced = false) {
       const { ctx } = this;
       const { width, height, horizonY } = metrics;
 
@@ -184,7 +184,7 @@
 
       // Far sandstone mesas and eroded buttes
       const mesaGrad = ctx.createLinearGradient(0, horizonY - height * 0.14, 0, horizonY + 12);
-      mesaGrad.addColorStop(0, '#a67353');
+      mesaGrad.addColorStop(0, isAdvanced ? '#8d5b42' : '#a67353');
       mesaGrad.addColorStop(1, '#cf9964');
       ctx.fillStyle = mesaGrad;
 
@@ -206,6 +206,26 @@
       ctx.lineTo(width, horizonY + 8);
       ctx.closePath();
       ctx.fill();
+
+      // Level 2 distant twin desert spires on the horizon
+      if (isAdvanced) {
+        ctx.fillStyle = 'rgba(138, 86, 54, 0.78)';
+        const spires = [
+          { x: width * 0.15, w: width * 0.018, h: height * 0.13 },
+          { x: width * 0.85, w: width * 0.018, h: height * 0.13 },
+        ];
+        for (let i = 0; i < spires.length; i += 1) {
+          const sp = spires[i];
+          ctx.beginPath();
+          ctx.moveTo(sp.x - sp.w, horizonY + 4);
+          ctx.lineTo(sp.x - sp.w * 0.45, horizonY - sp.h);
+          ctx.lineTo(sp.x, horizonY - sp.h * 1.12);
+          ctx.lineTo(sp.x + sp.w * 0.45, horizonY - sp.h);
+          ctx.lineTo(sp.x + sp.w, horizonY + 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
 
       // Midground rolling sand dunes (warm sunlit crest + subtle shadow flank)
       const backDuneGrad = ctx.createLinearGradient(0, horizonY - 12, 0, horizonY + height * 0.1);
@@ -373,6 +393,11 @@
       // Ancient central carved sun-glyph medallion in perspective
       this.drawCourtGlyphMedallion(cx, (courtTopY + courtBottomY) * 0.51, bottomHalfW * 0.34, elapsedTime);
 
+      // Level 2 advanced stepped inner dais & heliostat network conduit channels
+      if (metrics.isAdvanced) {
+        this.drawAdvancedNetworkCourt(metrics, { courtTopY, courtBottomY, tlX, trX, blX, brX, cx }, elapsedTime);
+      }
+
       ctx.restore();
 
       // Crisp sunlit outer rim highlight
@@ -389,6 +414,55 @@
       ctx.restore();
 
       return { courtTopY, courtBottomY, tlX, trX, blX, brX, cx };
+    }
+
+    drawAdvancedNetworkCourt(metrics, court, elapsedTime) {
+      const { ctx } = this;
+      const { width, height } = metrics;
+      const { courtTopY, courtBottomY, cx } = court;
+      const midY = (courtTopY + courtBottomY) * 0.52;
+
+      // Raised inner hexagonal/trapezoid sanctuary dais
+      const daisTopY = courtTopY + (courtBottomY - courtTopY) * 0.14;
+      const daisBotY = courtBottomY - (courtBottomY - courtTopY) * 0.12;
+      const daisTopW = width * 0.22;
+      const daisBotW = width * 0.34;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(245, 198, 108, 0.35)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - daisTopW, daisTopY);
+      ctx.lineTo(cx + daisTopW, daisTopY);
+      ctx.lineTo(cx + daisBotW, daisBotY);
+      ctx.lineTo(cx - daisBotW, daisBotY);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Engraved bronze/cyan heliostat network conduits linking H1, H2, H3 to the central altar
+      const pulse = 0.28 + Math.sin(elapsedTime * 2.1) * 0.08;
+      ctx.strokeStyle = `rgba(127, 224, 245, ${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      // H1 (0.22, 0.74) -> H2 (0.50, 0.61) -> H3 (0.78, 0.74)
+      ctx.moveTo(width * 0.22, height * 0.74);
+      ctx.lineTo(width * 0.5, height * 0.61);
+      ctx.lineTo(width * 0.78, height * 0.74);
+      // H1 & H3 -> Crystal Altar (0.50, 0.85)
+      ctx.moveTo(width * 0.22, height * 0.74);
+      ctx.lineTo(width * 0.5, height * 0.85);
+      ctx.lineTo(width * 0.78, height * 0.74);
+      // Center vertical conduit H2 -> Crystal Altar
+      ctx.moveTo(width * 0.5, height * 0.61);
+      ctx.lineTo(width * 0.5, height * 0.85);
+      ctx.stroke();
+
+      // Small network node sockets at conduit junctions
+      ctx.fillStyle = 'rgba(255, 224, 148, 0.4)';
+      ctx.beginPath();
+      ctx.arc(cx, midY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     drawCourtGlyphMedallion(cx, cy, radiusX, elapsedTime) {
@@ -436,7 +510,7 @@
       ctx.restore();
     }
 
-    drawSandstonePillars(metrics, court, elapsedTime) {
+    drawSandstonePillars(metrics, court, elapsedTime, isAdvanced = false) {
       const { width, height, sunX, sunY } = metrics;
       const { courtTopY, courtBottomY, tlX, trX, blX, brX } = court;
 
@@ -471,6 +545,26 @@
           scale: 1,
         },
       ];
+
+      if (isAdvanced) {
+        pillars.push(
+          {
+            x: tlX - width * 0.015,
+            y: courtTopY + (courtBottomY - courtTopY) * 0.38,
+            baseW: Math.max(22, width * 0.034),
+            height: height * 0.27,
+            scale: 0.92,
+          },
+          {
+            x: trX + width * 0.015,
+            y: courtTopY + (courtBottomY - courtTopY) * 0.38,
+            baseW: Math.max(22, width * 0.034),
+            height: height * 0.27,
+            scale: 0.92,
+          }
+        );
+        pillars.sort((a, b) => a.y - b.y);
+      }
 
       for (let i = 0; i < pillars.length; i += 1) {
         this.drawSinglePillar(pillars[i], sunX, sunY, elapsedTime, i);
@@ -1158,6 +1252,201 @@
       ctx.restore();
     }
 
+    drawCrystalAssembly(metrics, crystalSystem, elapsedTime) {
+      if (!crystalSystem || !crystalSystem.enabled || typeof ns.getCrystalAssemblyLayout !== 'function') {
+        return;
+      }
+
+      const { ctx } = this;
+      const { width, height, sunX, sunY } = metrics;
+      const layout = ns.getCrystalAssemblyLayout(crystalSystem, width, height);
+      const {
+        x,
+        y,
+        scale,
+        baseW,
+        fulcrumH,
+        pivotY,
+        beamLen,
+        beamThick,
+        tiltAngle,
+        crystalOffset,
+        crystalW,
+        crystalH,
+      } = layout;
+
+      ctx.save();
+
+      // Grounded directional shadow away from the sun
+      const dx = x - sunX;
+      const dy = y - sunY;
+      const len = Math.hypot(dx, dy) || 1;
+      const shadowLen = (fulcrumH + crystalH) * 0.72;
+      const sx = x + (dx / len) * shadowLen;
+      const sy = y + Math.max(8, (dy / len) * shadowLen * 0.32);
+
+      const shadowGrad = ctx.createLinearGradient(x, y, sx, sy);
+      shadowGrad.addColorStop(0, 'rgba(54, 26, 10, 0.42)');
+      shadowGrad.addColorStop(1, 'rgba(54, 26, 10, 0)');
+      ctx.fillStyle = shadowGrad;
+      ctx.beginPath();
+      ctx.moveTo(x - baseW * 0.45, y + 2);
+      ctx.lineTo(x + baseW * 0.45, y + 2);
+      ctx.lineTo(sx + baseW * 0.3, sy);
+      ctx.lineTo(sx - baseW * 0.3, sy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Stepped sandstone altar plinth
+      const plinthH = 10 * scale;
+      ctx.fillStyle = '#6c4226';
+      ctx.fillRect(x - baseW / 2, y - plinthH, baseW, plinthH);
+      ctx.strokeStyle = 'rgba(245, 198, 112, 0.48)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x - baseW / 2, y - plinthH, baseW, plinthH);
+
+      // Triangular sandstone & bronze fulcrum support
+      const fulcrumGrad = ctx.createLinearGradient(x - baseW * 0.35, pivotY, x + baseW * 0.35, y - plinthH);
+      fulcrumGrad.addColorStop(0, '#c8894c');
+      fulcrumGrad.addColorStop(0.55, '#8a5329');
+      fulcrumGrad.addColorStop(1, '#5d3419');
+      ctx.fillStyle = fulcrumGrad;
+      ctx.beginPath();
+      ctx.moveTo(x - baseW * 0.34, y - plinthH);
+      ctx.lineTo(x - 6 * scale, pivotY);
+      ctx.lineTo(x + 6 * scale, pivotY);
+      ctx.lineTo(x + baseW * 0.34, y - plinthH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 218, 144, 0.4)';
+      ctx.stroke();
+
+      // Tilting balance beam + fragile crystal rotated around fulcrum (x, pivotY)
+      ctx.save();
+      ctx.translate(x, pivotY);
+      ctx.rotate(tiltAngle);
+
+      const halfBeam = beamLen / 2;
+      const halfThick = beamThick / 2;
+
+      // Sandstone & bronze tilting beam bar
+      const beamGrad = ctx.createLinearGradient(-halfBeam, -halfThick, halfBeam, halfThick);
+      beamGrad.addColorStop(0, '#9a6133');
+      beamGrad.addColorStop(0.5, '#e2ad6c');
+      beamGrad.addColorStop(1, '#8c552b');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      this.drawRoundedRect(-halfBeam, -halfThick, beamLen, beamThick, 3 * scale);
+      ctx.fill();
+      ctx.strokeStyle = '#f4cb77';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      // Bronze counterweight end-caps
+      const capW = 11 * scale;
+      ctx.fillStyle = '#3b2b27';
+      ctx.fillRect(-halfBeam, -halfThick - 1 * scale, capW, beamThick + 2 * scale);
+      ctx.fillRect(halfBeam - capW, -halfThick - 1 * scale, capW, beamThick + 2 * scale);
+      ctx.strokeStyle = '#e5b156';
+      ctx.strokeRect(-halfBeam, -halfThick - 1 * scale, capW, beamThick + 2 * scale);
+      ctx.strokeRect(halfBeam - capW, -halfThick - 1 * scale, capW, beamThick + 2 * scale);
+
+      // Center balance cradle + Fragile Crystal perched on the tilting beam
+      const cx = crystalOffset;
+      const cradleW = crystalW * 1.35;
+      ctx.fillStyle = '#332623';
+      ctx.fillRect(cx - cradleW / 2, -halfThick - 4 * scale, cradleW, 5 * scale);
+
+      const pulse = 0.72 + Math.sin(elapsedTime * 2.8) * 0.16;
+      const crystalBaseY = -halfThick - 4 * scale;
+      const crystalTopY = crystalBaseY - crystalH;
+      const midCrystalY = crystalBaseY - crystalH * 0.42;
+
+      // Soft crystalline resonance glow
+      const glow = ctx.createRadialGradient(
+        cx,
+        crystalBaseY - crystalH * 0.5,
+        2,
+        cx,
+        crystalBaseY - crystalH * 0.5,
+        crystalH * 1.15
+      );
+      glow.addColorStop(0, `rgba(170, 248, 255, ${0.42 * pulse})`);
+      glow.addColorStop(0.55, `rgba(92, 210, 240, ${0.18 * pulse})`);
+      glow.addColorStop(1, 'rgba(92, 210, 240, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, crystalBaseY - crystalH * 0.5, crystalH * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Left crystal facet
+      const leftFacet = ctx.createLinearGradient(cx - crystalW / 2, crystalTopY, cx, crystalBaseY);
+      leftFacet.addColorStop(0, '#dffcff');
+      leftFacet.addColorStop(0.55, '#7de0f5');
+      leftFacet.addColorStop(1, '#2b7b9e');
+      ctx.fillStyle = leftFacet;
+      ctx.beginPath();
+      ctx.moveTo(cx, crystalTopY);
+      ctx.lineTo(cx - crystalW * 0.5, midCrystalY);
+      ctx.lineTo(cx - crystalW * 0.34, crystalBaseY);
+      ctx.lineTo(cx, crystalBaseY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right crystal facet
+      const rightFacet = ctx.createLinearGradient(cx, crystalTopY, cx + crystalW / 2, crystalBaseY);
+      rightFacet.addColorStop(0, '#ffffff');
+      rightFacet.addColorStop(0.5, '#a8f0ff');
+      rightFacet.addColorStop(1, '#4197ba');
+      ctx.fillStyle = rightFacet;
+      ctx.beginPath();
+      ctx.moveTo(cx, crystalTopY);
+      ctx.lineTo(cx + crystalW * 0.5, midCrystalY);
+      ctx.lineTo(cx + crystalW * 0.34, crystalBaseY);
+      ctx.lineTo(cx, crystalBaseY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp crystal outline & delicate internal facet line
+      ctx.strokeStyle = 'rgba(225, 252, 255, 0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, crystalTopY);
+      ctx.lineTo(cx - crystalW * 0.5, midCrystalY);
+      ctx.lineTo(cx - crystalW * 0.34, crystalBaseY);
+      ctx.lineTo(cx + crystalW * 0.34, crystalBaseY);
+      ctx.lineTo(cx + crystalW * 0.5, midCrystalY);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo(cx, crystalTopY);
+      ctx.lineTo(cx, crystalBaseY);
+      ctx.stroke();
+
+      // Central brass pivot axle cap over beam & fulcrum junction
+      ctx.fillStyle = '#f5cb70';
+      ctx.strokeStyle = '#3c2918';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Label tag beneath fulcrum
+      const badgeY = y + 14 * scale;
+      ctx.font = `700 ${Math.max(10, Math.round(10.5 * scale))}px ui-monospace, SFMono-Regular, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#b9f3ff';
+      ctx.fillText('CRYSTAL • TILTING BEAM', x, badgeY);
+
+      ctx.restore();
+    }
+
     drawAtmosphericLighting(metrics) {
       const { ctx } = this;
       const { width, height, sunX, sunY } = metrics;
@@ -1254,11 +1543,12 @@
           borderColor = 'rgba(255, 214, 108, 0.65)';
           textColor = '#ffe9a8';
         } else if (tol < 0.45) {
-          cueText = 'Warning: No Collectors Lit — Adjust H1 & H2 Immediately';
+          cueText = 'Warning: No Collectors Lit — Adjust Heliostats Immediately';
           borderColor = 'rgba(255, 126, 95, 0.8)';
           textColor = '#ffbcb0';
         } else {
-          cueText = 'Objective: Rotate H1 & H2 to Illuminate Moving Collectors C1 & C2';
+          const labels = collectors.map((c) => c.label).join(', ');
+          cueText = `Objective: Align Heliostats to Illuminate Moving Collectors (${labels})`;
         }
 
         const scale = Math.max(0.75, Math.min(1.2, width / 960));
@@ -1296,20 +1586,24 @@
       const state = frameState.state || 'menu';
       const daylight = frameState.daylight || {};
       const level = frameState.level || null;
+      const isAdvanced = level?.environment?.variant === 'advanced_court';
       const heliostats = frameState.heliostats || [];
       const collectors = frameState.collectors || [];
+      const crystals = frameState.crystals || null;
       const rays = frameState.rays || [];
       const metrics = this.getSceneMetrics(frameState.sun);
+      metrics.isAdvanced = isAdvanced;
 
       this.clear();
       this.drawDesertSky(metrics, daylight.progress ?? 0.5);
       this.drawSun(metrics, elapsedTime);
-      this.drawDistantLandscape(metrics);
+      this.drawDistantLandscape(metrics, isAdvanced);
       this.drawSandyGround(metrics);
 
       const court = this.drawSandstoneCourt(metrics, elapsedTime);
-      this.drawSandstonePillars(metrics, court, elapsedTime);
+      this.drawSandstonePillars(metrics, court, elapsedTime, isAdvanced);
       this.drawHeliostats(metrics, heliostats, elapsedTime);
+      this.drawCrystalAssembly(metrics, crystals, elapsedTime);
       this.drawCollectors(metrics, collectors, elapsedTime);
       this.drawLightRays(metrics, rays, elapsedTime);
       this.drawAtmosphericLighting(metrics);
