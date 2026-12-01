@@ -384,6 +384,17 @@ body {
   color: var(--text-primary);
 }
 
+.overlay-btn--ghost {
+  background: rgba(29, 20, 14, 0.7);
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.overlay-btn--ghost:hover {
+  color: var(--text-primary);
+  border-color: var(--border-accent);
+}
+
 .overlay-btn[hidden] {
   display: none;
 }

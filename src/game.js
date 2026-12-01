@@ -235,6 +235,7 @@
       this._tick = this.loop.bind(this);
       this._onPrimaryOverlayAction = this.handlePrimaryOverlayAction.bind(this);
       this._onSecondaryOverlayAction = this.handleSecondaryOverlayAction.bind(this);
+      this._onMenuOverlayAction = this.returnToStartScreen.bind(this);
       this._onPauseAction = this.togglePause.bind(this);
       this._onRestartAction = this.restartLevel.bind(this);
       this._onSelectLevel1 = this.switchToLevel.bind(this, 0);
@@ -345,9 +346,14 @@
     }
 
     switchToLevel(index) {
-      if (!this.initialized && !this.levels?.getByIndex?.(index)) return;
       if (!this.levels?.getByIndex?.(index)) return;
       this.loadLevel(index);
+      this.setState(GameState.MENU);
+    }
+
+    returnToStartScreen() {
+      if (!this.initialized) return;
+      this.loadLevel(0);
       this.setState(GameState.MENU);
     }
 
@@ -370,22 +376,26 @@
         this.start();
       } else if (this.state === GameState.PAUSED) {
         this.resume();
-      } else if (
-        this.state === GameState.LEVEL_COMPLETE ||
-        this.state === GameState.GAME_OVER
-      ) {
+      } else if (this.state === GameState.LEVEL_COMPLETE) {
+        const nextIndex = this.currentLevelIndex + 1;
+        if (this.levels?.getByIndex?.(nextIndex)) {
+          this.switchToLevel(nextIndex);
+        } else {
+          this.restartLevel();
+        }
+      } else if (this.state === GameState.GAME_OVER) {
         this.restartLevel();
       }
     }
 
     handleSecondaryOverlayAction() {
-      if (this.state === GameState.PAUSED) {
-        this.restartLevel();
+      if (this.state === GameState.MENU && this.currentLevelIndex > 0) {
+        this.switchToLevel(0);
       } else if (
-        this.state === GameState.LEVEL_COMPLETE &&
-        this.levels?.getByIndex?.(this.currentLevelIndex + 1)
+        this.state === GameState.PAUSED ||
+        this.state === GameState.LEVEL_COMPLETE
       ) {
-        this.switchToLevel(this.currentLevelIndex + 1);
+        this.restartLevel();
       }
     }
 
@@ -718,12 +728,14 @@
 
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+      const menuBtn = doc.getElementById('overlay-menu-btn');
       const pauseBtn = doc.getElementById('pause-btn');
       const restartBtn = doc.getElementById('restart-btn');
       const l1Btn = doc.getElementById('level-1-btn');
       const l2Btn = doc.getElementById('level-2-btn');
       primaryBtn?.addEventListener?.('click', this._onPrimaryOverlayAction);
       secondaryBtn?.addEventListener?.('click', this._onSecondaryOverlayAction);
+      menuBtn?.addEventListener?.('click', this._onMenuOverlayAction);
       pauseBtn?.addEventListener?.('click', this._onPauseAction);
       restartBtn?.addEventListener?.('click', this._onRestartAction);
       l1Btn?.addEventListener?.('click', this._onSelectLevel1);
@@ -738,12 +750,14 @@
 
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+      const menuBtn = doc.getElementById('overlay-menu-btn');
       const pauseBtn = doc.getElementById('pause-btn');
       const restartBtn = doc.getElementById('restart-btn');
       const l1Btn = doc.getElementById('level-1-btn');
       const l2Btn = doc.getElementById('level-2-btn');
       primaryBtn?.removeEventListener?.('click', this._onPrimaryOverlayAction);
       secondaryBtn?.removeEventListener?.('click', this._onSecondaryOverlayAction);
+      menuBtn?.removeEventListener?.('click', this._onMenuOverlayAction);
       pauseBtn?.removeEventListener?.('click', this._onPauseAction);
       restartBtn?.removeEventListener?.('click', this._onRestartAction);
       l1Btn?.removeEventListener?.('click', this._onSelectLevel1);
@@ -772,6 +786,7 @@
       const statsEl = doc.getElementById('overlay-stats');
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+      const menuBtn = doc.getElementById('overlay-menu-btn');
 
       const levelNumber = this.currentLevel?.number || 1;
       const levelLabel = this.currentLevel?.name
@@ -785,13 +800,8 @@
         .join(' • ');
 
       if (this.state === GameState.MENU) {
-        if (kickerEl) kickerEl.textContent = levelLabel;
-        if (titleEl) {
-          titleEl.textContent =
-            levelNumber === 2
-              ? 'Master the Advanced Monolith Court'
-              : 'Align the Twin Heliostats';
-        }
+        if (kickerEl) kickerEl.textContent = 'Glyph Heliostat';
+        if (titleEl) titleEl.textContent = levelLabel;
         if (bodyEl) {
           bodyEl.textContent =
             this.currentLevel?.objective ||
@@ -801,10 +811,19 @@
           const crystalNote = this.crystals.enabled
             ? ' • Q/E or Drag Beam to Balance Crystal'
             : '';
-          statsEl.textContent = `Wind: ${this.wind.getReadout()} • Day Length: ${snap.dayDuration}s${crystalNote}`;
+          const windNote = this.wind.enabled ? 'Dynamic Desert Winds' : 'Calm Desert Air';
+          statsEl.textContent = `Wind: ${windNote} • Day Length: ${snap.dayDuration}s${crystalNote}`;
         }
-        if (primaryBtn) primaryBtn.textContent = 'Begin Daylight';
-        if (secondaryBtn) secondaryBtn.hidden = true;
+        if (primaryBtn) primaryBtn.textContent = `Start Level ${levelNumber}`;
+        if (secondaryBtn) {
+          if (this.currentLevelIndex > 0) {
+            secondaryBtn.textContent = 'Back to Level 1';
+            secondaryBtn.hidden = false;
+          } else {
+            secondaryBtn.hidden = true;
+          }
+        }
+        if (menuBtn) menuBtn.hidden = true;
         return;
       }
 
@@ -822,6 +841,7 @@
           secondaryBtn.textContent = `Restart Level ${levelNumber}`;
           secondaryBtn.hidden = false;
         }
+        if (menuBtn) menuBtn.hidden = false;
         return;
       }
 
@@ -836,16 +856,18 @@
         if (statsEl) {
           statsEl.textContent = `Illumination: ${illumPct}% • ${collectorBreakdown} • Remaining Daylight: ${snap.remainingSeconds}s`;
         }
-        if (primaryBtn) primaryBtn.textContent = `Restart Level ${levelNumber}`;
         const nextLevel = this.levels?.getByIndex?.(this.currentLevelIndex + 1);
-        if (secondaryBtn) {
-          if (nextLevel) {
-            secondaryBtn.textContent = `Next: Level ${nextLevel.number}`;
+        if (nextLevel) {
+          if (primaryBtn) primaryBtn.textContent = `Proceed to Level ${nextLevel.number}`;
+          if (secondaryBtn) {
+            secondaryBtn.textContent = `Replay Level ${levelNumber}`;
             secondaryBtn.hidden = false;
-          } else {
-            secondaryBtn.hidden = true;
           }
+        } else {
+          if (primaryBtn) primaryBtn.textContent = `Replay Level ${levelNumber}`;
+          if (secondaryBtn) secondaryBtn.hidden = true;
         }
+        if (menuBtn) menuBtn.hidden = false;
         return;
       }
 
@@ -881,6 +903,7 @@
         }
         if (primaryBtn) primaryBtn.textContent = `Restart Level ${levelNumber}`;
         if (secondaryBtn) secondaryBtn.hidden = true;
+        if (menuBtn) menuBtn.hidden = false;
       }
     }
 
