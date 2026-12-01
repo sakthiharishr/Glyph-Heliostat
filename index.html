@@ -8,16 +8,43 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <header class="app-header">
-      <h1 class="app-title">Glyph Heliostat</h1>
+    <header class="hud-topbar">
+      <div class="brand-group">
+        <span class="brand-emblem" aria-hidden="true">&#9728;</span>
+        <div class="brand-text">
+          <h1 class="app-title">Glyph Heliostat</h1>
+          <span class="app-subtitle">Solar Observatory</span>
+        </div>
+      </div>
+
+      <div class="hud-slots" aria-label="HUD placeholders">
+        <div class="hud-pill">
+          <span class="hud-label">Level</span>
+          <span class="hud-value">--</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Wind</span>
+          <span class="hud-value">--</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">Crystal</span>
+          <span class="hud-value">--</span>
+        </div>
+      </div>
+
       <p id="status-readout" class="status-readout">Initializing...</p>
     </header>
 
-    <main class="stage-container">
-      <canvas id="game-canvas" width="960" height="600" aria-label="Glyph Heliostat Game Canvas">
+    <main id="game-container" class="game-container">
+      <canvas id="game-canvas" aria-label="Glyph Heliostat Game Canvas">
         Your browser does not support HTML5 Canvas.
       </canvas>
     </main>
+
+    <footer class="hud-footer">
+      <span class="footer-note">Stage Ready &mdash; Layout Shell</span>
+      <span id="viewport-readout" class="viewport-readout">Canvas: --</span>
+    </footer>
   </div>
 
   <!-- Configuration & Core Subsystems -->

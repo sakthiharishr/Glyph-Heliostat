@@ -30,7 +30,7 @@
     ns.instance = game;
 
     const statusText = ready
-      ? `All ${REQUIRED_MODULES.length} modules connected`
+      ? `Ready (${REQUIRED_MODULES.length}/8 modules)`
       : 'Initialization failed';
 
     if (statusEl) statusEl.textContent = statusText;
