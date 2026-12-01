@@ -20,23 +20,37 @@
       <div class="hud-slots" aria-label="HUD status">
         <div class="hud-pill hud-pill--primary">
           <span class="hud-label">Mirror</span>
-          <span id="mirror-readout" class="hud-value">H1 • +26°</span>
+          <span id="mirror-readout" class="hud-value">H1 &bull; +25&deg;</span>
         </div>
-        <div class="hud-pill">
-          <span class="hud-label">Level</span>
-          <span class="hud-value">--</span>
+        <div class="hud-pill hud-pill--progress">
+          <span class="hud-label">Daylight</span>
+          <span id="daylight-readout" class="hud-value">0% &bull; 60s</span>
+          <span class="hud-meter" aria-hidden="true">
+            <span id="daylight-bar" class="hud-meter-fill hud-meter-fill--sun"></span>
+          </span>
+        </div>
+        <div class="hud-pill hud-pill--progress">
+          <span class="hud-label">Illumination</span>
+          <span id="illumination-readout" class="hud-value">0%</span>
+          <span class="hud-meter" aria-hidden="true">
+            <span id="illumination-bar" class="hud-meter-fill hud-meter-fill--glow"></span>
+          </span>
         </div>
         <div class="hud-pill">
           <span class="hud-label">Collectors</span>
-          <span id="collector-readout" class="hud-value">0/2</span>
+          <span id="collector-readout" class="hud-value">0/2 Lit</span>
         </div>
         <div class="hud-pill">
+          <span class="hud-label">Tolerance</span>
+          <span id="tolerance-readout" class="hud-value">100%</span>
+        </div>
+        <div class="hud-pill hud-pill--secondary">
           <span class="hud-label">Wind</span>
-          <span class="hud-value">--</span>
+          <span id="wind-readout" class="hud-value">--</span>
         </div>
-        <div class="hud-pill">
+        <div class="hud-pill hud-pill--secondary">
           <span class="hud-label">Crystal</span>
-          <span class="hud-value">--</span>
+          <span id="crystal-readout" class="hud-value">--</span>
         </div>
       </div>
 

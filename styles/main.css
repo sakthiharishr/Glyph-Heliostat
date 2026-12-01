@@ -184,9 +184,51 @@ body {
   color: var(--accent-solar);
 }
 
+.hud-pill--progress {
+  gap: 0.45rem;
+}
+
+.hud-meter {
+  width: 48px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.hud-meter-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 120ms linear;
+}
+
+.hud-meter-fill--sun {
+  background: linear-gradient(90deg, #f3b855, #ffe28c);
+}
+
+.hud-meter-fill--glow {
+  background: linear-gradient(90deg, #5fd4e8, #ffd66b);
+}
+
+@media (max-width: 1080px) {
+  .hud-pill--secondary {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .hud-meter,
+  .app-subtitle {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .app-subtitle,
-  .hud-pill:not(.hud-pill--primary) {
+  .hud-pill:not(.hud-pill--primary):not(.hud-pill--progress) {
     display: none;
   }
 }

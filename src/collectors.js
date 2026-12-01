@@ -22,7 +22,7 @@
    * Represents an individual moving solar collector target.
    */
   class Collector {
-    constructor({ id, label, position, motion = {} }) {
+    constructor({ id, label, position, motion = {}, targetDuration = 33 }) {
       this.id = id;
       this.label = label || id;
       this.basePosition = {
@@ -42,6 +42,9 @@
       this.illuminated = false;
       this.illuminationIntensity = 0;
       this.hitBy = [];
+      this.illuminatedTime = 0;
+      this.targetDuration = targetDuration;
+      this.illuminationProgress = 0;
     }
 
     updatePosition(dt) {
@@ -52,6 +55,14 @@
       const p = this.motion.phase;
       this.position.x = this.basePosition.x + Math.sin(p) * this.motion.amplitudeX;
       this.position.y = this.basePosition.y + Math.sin(p * 2) * this.motion.amplitudeY;
+    }
+
+    recordIllumination(dt) {
+      if (this.illuminated && dt > 0) {
+        this.illuminatedTime += dt;
+      }
+      const denom = Math.max(0.001, this.targetDuration);
+      this.illuminationProgress = Math.min(1, this.illuminatedTime / denom);
     }
 
     clearIllumination() {
@@ -148,12 +159,41 @@
         ? config.collectors
         : DEFAULT_COLLECTORS;
 
+      const defaultTarget = config.targetDuration;
       this.collectors = definitions.map((def) => {
-        const collector = new Collector(def);
+        const merged =
+          defaultTarget !== undefined && def.targetDuration === undefined
+            ? { ...def, targetDuration: defaultTarget }
+            : def;
+        const collector = new Collector(merged);
         collector.updatePosition(0);
         return collector;
       });
       this.initialized = true;
+    }
+
+    setTargetDuration(duration) {
+      const safeDuration = Math.max(0.001, duration);
+      for (let i = 0; i < this.collectors.length; i += 1) {
+        this.collectors[i].targetDuration = safeDuration;
+        this.collectors[i].recordIllumination(0);
+      }
+    }
+
+    accumulateIllumination(dt) {
+      if (!this.initialized) return;
+      for (let i = 0; i < this.collectors.length; i += 1) {
+        this.collectors[i].recordIllumination(dt);
+      }
+    }
+
+    getOverallProgress() {
+      if (this.collectors.length === 0) return 0;
+      let total = 0;
+      for (let i = 0; i < this.collectors.length; i += 1) {
+        total += this.collectors[i].illuminationProgress;
+      }
+      return Math.min(1, Math.max(0, total / this.collectors.length));
     }
 
     getAll() {
