@@ -564,6 +564,230 @@
       ctx.restore();
     }
 
+    drawRoundedRect(x, y, w, h, r) {
+      const { ctx } = this;
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, r);
+        return;
+      }
+      const radius = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    drawHeliostats(metrics, heliostats, elapsedTime) {
+      if (!Array.isArray(heliostats) || heliostats.length === 0) return;
+
+      const sorted = [...heliostats].sort(
+        (a, b) => (a.position?.y ?? 0) - (b.position?.y ?? 0)
+      );
+
+      for (let i = 0; i < sorted.length; i += 1) {
+        this.drawSingleHeliostat(metrics, sorted[i], elapsedTime);
+      }
+    }
+
+    drawSingleHeliostat(metrics, heliostat, elapsedTime) {
+      const { ctx } = this;
+      const { width, height, sunX, sunY } = metrics;
+
+      const x = (heliostat.position?.x ?? 0.5) * width;
+      const y = (heliostat.position?.y ?? 0.75) * height;
+      const scale = Math.max(0.7, Math.min(1.35, Math.min(width / 960, height / 600)));
+
+      const plinthW = 54 * scale;
+      const plinthH = 12 * scale;
+      const obeliskBaseW = 34 * scale;
+      const obeliskTopW = 20 * scale;
+      const obeliskH = 68 * scale;
+      const cradleH = 16 * scale;
+
+      const obeliskBottomY = y - plinthH;
+      const obeliskTopY = obeliskBottomY - obeliskH;
+      const pivotY = obeliskTopY - cradleH * 0.75;
+
+      ctx.save();
+
+      // Grounded directional shadow cast away from the sun
+      const dx = x - sunX;
+      const dy = y - sunY;
+      const len = Math.hypot(dx, dy) || 1;
+      const shadowLen = (obeliskH + 34 * scale) * 0.85;
+      const sx = x + (dx / len) * shadowLen;
+      const sy = y + Math.max(10, (dy / len) * shadowLen * 0.34);
+
+      const shadowGrad = ctx.createLinearGradient(x, y, sx, sy);
+      shadowGrad.addColorStop(0, 'rgba(54, 26, 10, 0.44)');
+      shadowGrad.addColorStop(1, 'rgba(54, 26, 10, 0)');
+      ctx.fillStyle = shadowGrad;
+      ctx.beginPath();
+      ctx.moveTo(x - plinthW * 0.45, y + 2);
+      ctx.lineTo(x + plinthW * 0.45, y + 2);
+      ctx.lineTo(sx + obeliskTopW * 0.7, sy);
+      ctx.lineTo(sx - obeliskTopW * 0.7, sy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Stepped stone & dark-bronze mount plinth
+      ctx.fillStyle = '#5c3822';
+      ctx.fillRect(x - plinthW / 2, y - plinthH, plinthW, plinthH);
+      ctx.strokeStyle = 'rgba(245, 198, 112, 0.42)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x - plinthW / 2, y - plinthH, plinthW, plinthH);
+
+      // Obelisk-style support shaft (left shaded + right sunlit facets)
+      const halfBase = obeliskBaseW / 2;
+      const halfTop = obeliskTopW / 2;
+
+      const leftShaftGrad = ctx.createLinearGradient(x - halfBase, obeliskTopY, x, obeliskBottomY);
+      leftShaftGrad.addColorStop(0, '#86532e');
+      leftShaftGrad.addColorStop(1, '#5e361c');
+      ctx.fillStyle = leftShaftGrad;
+      ctx.beginPath();
+      ctx.moveTo(x - halfBase, obeliskBottomY);
+      ctx.lineTo(x, obeliskBottomY);
+      ctx.lineTo(x, obeliskTopY);
+      ctx.lineTo(x - halfTop, obeliskTopY);
+      ctx.closePath();
+      ctx.fill();
+
+      const rightShaftGrad = ctx.createLinearGradient(x, obeliskTopY, x + halfBase, obeliskBottomY);
+      rightShaftGrad.addColorStop(0, '#dfaa66');
+      rightShaftGrad.addColorStop(1, '#a96b38');
+      ctx.fillStyle = rightShaftGrad;
+      ctx.beginPath();
+      ctx.moveTo(x, obeliskBottomY);
+      ctx.lineTo(x + halfBase, obeliskBottomY);
+      ctx.lineTo(x + halfTop, obeliskTopY);
+      ctx.lineTo(x, obeliskTopY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Engraved collar & bronze gimbal cradle distinguishing mounts from plain pillars
+      const collarW = obeliskTopW * 1.35;
+      const collarH = 7 * scale;
+      ctx.fillStyle = '#332826';
+      ctx.fillRect(x - collarW / 2, obeliskTopY - collarH * 0.5, collarW, collarH);
+      ctx.strokeStyle = '#d9a44a';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(x - collarW / 2, obeliskTopY - collarH * 0.5, collarW, collarH);
+
+      // U-shaped dark-bronze gimbal yoke supporting the mirror axle
+      ctx.strokeStyle = '#3c2e2a';
+      ctx.lineWidth = 4 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x - collarW * 0.42, obeliskTopY - collarH * 0.3);
+      ctx.lineTo(x - collarW * 0.42, pivotY);
+      ctx.moveTo(x + collarW * 0.42, obeliskTopY - collarH * 0.3);
+      ctx.lineTo(x + collarW * 0.42, pivotY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f0be63';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x - collarW * 0.42, obeliskTopY - collarH * 0.3);
+      ctx.lineTo(x - collarW * 0.42, pivotY);
+      ctx.moveTo(x + collarW * 0.42, obeliskTopY - collarH * 0.3);
+      ctx.lineTo(x + collarW * 0.42, pivotY);
+      ctx.stroke();
+
+      // Subtle glowing glyph emblem on the obelisk pedestal
+      const glyphPulse = 0.55 + Math.sin(elapsedTime * 2 + x * 0.01) * 0.15;
+      ctx.strokeStyle = `rgba(127, 224, 245, ${glyphPulse})`;
+      ctx.lineWidth = 1.3;
+      const gY = obeliskTopY + obeliskH * 0.52;
+      ctx.beginPath();
+      ctx.moveTo(x, gY - 8 * scale);
+      ctx.lineTo(x + 6 * scale, gY);
+      ctx.lineTo(x, gY + 8 * scale);
+      ctx.lineTo(x - 6 * scale, gY);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Identifier badge on the pedestal base
+      ctx.fillStyle = '#fbe8be';
+      ctx.font = `700 ${Math.max(10, Math.round(11 * scale))}px ui-monospace, SFMono-Regular, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(heliostat.label || heliostat.id, x, y - plinthH * 0.5);
+
+      // Rotating mirror assembly centered at (x, pivotY)
+      ctx.save();
+      ctx.translate(x, pivotY);
+      ctx.rotate(heliostat.angle || 0);
+
+      const mirrorLen = 58 * scale;
+      const mirrorThick = 11 * scale;
+      const halfLen = mirrorLen / 2;
+      const halfThick = mirrorThick / 2;
+
+      // Dark bronze backing plate (indicates non-reflective rear side)
+      ctx.fillStyle = '#332623';
+      ctx.beginPath();
+      this.drawRoundedRect(-halfLen, 0, mirrorLen, halfThick + 2 * scale, 3 * scale);
+      ctx.fill();
+
+      // Ornate gold/brass mirror bezel frame
+      const bezelGrad = ctx.createLinearGradient(-halfLen, -halfThick, halfLen, halfThick);
+      bezelGrad.addColorStop(0, '#ffe399');
+      bezelGrad.addColorStop(0.5, '#d69c3e');
+      bezelGrad.addColorStop(1, '#8c5a1e');
+      ctx.fillStyle = bezelGrad;
+      ctx.beginPath();
+      this.drawRoundedRect(-halfLen, -halfThick, mirrorLen, mirrorThick * 0.72, 3 * scale);
+      ctx.fill();
+
+      // Luminous reflective cyan-silver mirror face (top edge faces normal direction)
+      const faceInset = 3 * scale;
+      const faceGrad = ctx.createLinearGradient(-halfLen, -halfThick, halfLen, -halfThick + 4 * scale);
+      faceGrad.addColorStop(0, '#85d9ee');
+      faceGrad.addColorStop(0.45, '#eefbff');
+      faceGrad.addColorStop(0.75, '#a8eaf7');
+      faceGrad.addColorStop(1, '#4ba5c4');
+
+      ctx.shadowColor = 'rgba(135, 230, 250, 0.55)';
+      ctx.shadowBlur = 8 * scale;
+      ctx.fillStyle = faceGrad;
+      ctx.beginPath();
+      this.drawRoundedRect(
+        -halfLen + faceInset,
+        -halfThick - 1.5 * scale,
+        mirrorLen - faceInset * 2,
+        4.8 * scale,
+        2 * scale
+      );
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Subtle mirror normal orientation tick (purely structural, not a reflected beam)
+      ctx.strokeStyle = 'rgba(175, 244, 255, 0.6)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -halfThick - 2 * scale);
+      ctx.lineTo(0, -halfThick - 9 * scale);
+      ctx.stroke();
+
+      // Central brass pivot axle cap
+      ctx.fillStyle = '#f6cc70';
+      ctx.strokeStyle = '#3c2918';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+      ctx.restore();
+    }
+
     drawAtmosphericLighting(metrics) {
       const { ctx } = this;
       const { width, height, sunX, sunY } = metrics;
@@ -640,6 +864,7 @@
 
       const elapsedTime = frameState.elapsedTime || 0;
       const state = frameState.state || 'menu';
+      const heliostats = frameState.heliostats || [];
       const metrics = this.getSceneMetrics();
 
       this.clear();
@@ -650,6 +875,7 @@
 
       const court = this.drawSandstoneCourt(metrics, elapsedTime);
       this.drawSandstonePillars(metrics, court, elapsedTime);
+      this.drawHeliostats(metrics, heliostats, elapsedTime);
       this.drawAtmosphericLighting(metrics);
       this.drawStateOverlay(metrics, state);
     }

@@ -150,6 +150,7 @@
         elapsedTime: this.elapsedTime,
         deltaTime: this.deltaTime,
         frameCount: this.frameCount,
+        heliostats: this.heliostats.getAll(),
       });
     }
 
