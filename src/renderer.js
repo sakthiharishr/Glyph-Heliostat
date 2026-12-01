@@ -1497,6 +1497,94 @@
       ctx.restore();
     }
 
+    drawWindEffects(metrics, wind, elapsedTime) {
+      if (!wind || !wind.enabled) return;
+
+      const { ctx } = this;
+      const { width, height } = metrics;
+      const scale = Math.max(0.7, Math.min(1.3, Math.min(width / 960, height / 600)));
+      const strength = wind.strength || 0;
+      const dir = wind.direction >= 0 ? 1 : -1;
+      const isActive = Boolean(wind.active && strength > 0.06);
+
+      ctx.save();
+
+      // 1. Sweeping desert wind & sand-dust streak ribbons across the court
+      if (Array.isArray(wind.particles) && strength > 0.03) {
+        const streakOpacity = Math.min(0.65, 0.08 + strength * 0.52);
+        const ribbonWave = Math.sin(elapsedTime * 3.5) * 3 * scale;
+
+        for (let i = 0; i < wind.particles.length; i += 1) {
+          const p = wind.particles[i];
+          const px = p.x * width;
+          const py = p.y * height;
+          const len = p.len * width * (0.55 + strength * 1.15);
+          const xStart = px;
+          const xEnd = px + dir * len;
+
+          const grad = ctx.createLinearGradient(xStart, py, xEnd, py);
+          grad.addColorStop(0, 'rgba(255, 224, 170, 0)');
+          grad.addColorStop(0.5, `rgba(255, 226, 174, ${streakOpacity * p.alpha})`);
+          grad.addColorStop(1, 'rgba(255, 224, 170, 0)');
+
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = (1 + strength * 1.6) * scale;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(xStart, py);
+          ctx.quadraticCurveTo(
+            (xStart + xEnd) * 0.5,
+            py + ribbonWave * ((i % 2 === 0 ? 1 : -1) * 0.6),
+            xEnd,
+            py + 2 * scale * (i % 3 - 1)
+          );
+          ctx.stroke();
+        }
+      }
+
+      // 2. Clear directional wind indicator badge in upper-right stage corner
+      const badgeW = 154 * scale;
+      const badgeH = 28 * scale;
+      const badgeX = width - badgeW - 14 * scale;
+      const badgeY = 14 * scale;
+
+      ctx.fillStyle = isActive ? 'rgba(44, 26, 14, 0.86)' : 'rgba(24, 16, 10, 0.68)';
+      ctx.beginPath();
+      this.drawRoundedRect(badgeX, badgeY, badgeW, badgeH, 14 * scale);
+      ctx.fill();
+
+      ctx.strokeStyle = isActive
+        ? `rgba(255, 206, 98, ${0.55 + strength * 0.4})`
+        : 'rgba(180, 198, 224, 0.25)';
+      ctx.lineWidth = isActive ? 1.5 : 1;
+      ctx.stroke();
+
+      const arrow = dir > 0 ? '>>>' : '<<<';
+      const dirLabel = dir > 0 ? 'EAST' : 'WEST';
+      const label = isActive
+        ? `WIND ${dir > 0 ? `${dirLabel} ${arrow}` : `${arrow} ${dirLabel}`} ${wind.speedKnots}KT`
+        : 'WIND: CALM (0 KT)';
+
+      ctx.fillStyle = isActive ? '#ffe49e' : '#b7c2d4';
+      ctx.font = `700 ${Math.max(10, Math.round(10.5 * scale))}px ui-monospace, SFMono-Regular, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, badgeX + badgeW / 2, badgeY + badgeH / 2);
+
+      // 3. Strength meter bar inside the wind indicator
+      if (isActive) {
+        const barW = badgeW - 24 * scale;
+        const barX = badgeX + 12 * scale;
+        const barY = badgeY + badgeH - 5 * scale;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(barX, barY, barW, 2.5 * scale);
+        ctx.fillStyle = strength > 0.72 ? '#ff9f6e' : '#ffd86b';
+        ctx.fillRect(barX, barY, barW * strength, 2.5 * scale);
+      }
+
+      ctx.restore();
+    }
+
     drawAtmosphericLighting(metrics) {
       const { ctx } = this;
       const { width, height, sunX, sunY } = metrics;
@@ -1639,6 +1727,7 @@
       const elapsedTime = frameState.elapsedTime || 0;
       const state = frameState.state || 'menu';
       const daylight = frameState.daylight || {};
+      const wind = frameState.wind || null;
       const level = frameState.level || null;
       const isAdvanced = level?.environment?.variant === 'advanced_court';
       const heliostats = frameState.heliostats || [];
@@ -1660,6 +1749,7 @@
       this.drawCrystalAssembly(metrics, crystals, elapsedTime);
       this.drawCollectors(metrics, collectors, elapsedTime);
       this.drawLightRays(metrics, rays, elapsedTime);
+      this.drawWindEffects(metrics, wind, elapsedTime);
       this.drawAtmosphericLighting(metrics);
       this.drawStateOverlay(metrics, state, daylight, level, collectors, crystals);
     }

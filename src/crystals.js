@@ -171,20 +171,21 @@
       this.time += dt;
 
       const controlAxis = Math.max(-1, Math.min(1, options.controlAxis || 0));
+      const windTorque = options.windTorque || 0;
       const externalDisturbance =
         options.disturbanceTorque !== undefined
           ? options.disturbanceTorque
           : (Math.sin(this.time * 0.55) * 0.65 + Math.cos(this.time * 0.95) * 0.35) *
             CrystalPhysicsConfig.disturbanceAmplitude;
 
-      // 1. Beam angular acceleration: player counter-tilt + weight of off-center crystal + disturbance - restoring - damping
+      // 1. Beam angular acceleration: player counter-tilt + weight of off-center crystal + disturbance + wind - restoring - damping
       const weightTorque = this.crystal.offset * CrystalPhysicsConfig.weightTorque;
       const playerTorque = controlAxis * CrystalPhysicsConfig.playerTorque;
       const restoring = -this.beam.tiltAngle * CrystalPhysicsConfig.restoringTorque;
       const damping = -this.beam.angularVelocity * CrystalPhysicsConfig.beamDamping;
 
       const angularAccel =
-        playerTorque + weightTorque + externalDisturbance + restoring + damping;
+        playerTorque + weightTorque + externalDisturbance + windTorque + restoring + damping;
 
       this.beam.angularVelocity += angularAccel * dt;
       this.beam.tiltAngle += this.beam.angularVelocity * dt;

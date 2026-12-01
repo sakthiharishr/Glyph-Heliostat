@@ -440,10 +440,11 @@
       if (this.state === GameState.PLAYING) {
         this.daylight.updateSun(dt);
         this.wind.update(dt);
-        this.heliostats.update(dt, this.input);
+        this.heliostats.update(dt, this.input, this.wind);
         this.collectors.update(dt);
         this.crystals.update(dt, {
           controlAxis: this.input.getBeamTiltAxis(),
+          windTorque: this.wind.getBeamDisturbanceTorque(),
         });
         this.updateReflections();
 
@@ -457,6 +458,7 @@
         this.updateMirrorReadout();
         this.updateDaylightReadout();
         this.updateCrystalReadout();
+        this.updateWindReadout();
 
         if (outcome === 'complete') {
           this.setState(GameState.LEVEL_COMPLETE);
@@ -745,6 +747,7 @@
         level: this.currentLevel,
         sun: this.getSunScreenPosition(),
         daylight: this.daylight.getSnapshot(),
+        wind: this.wind.getSnapshot(),
         heliostats: this.heliostats.getAll(),
         collectors: this.collectors.getAll(),
         crystals: this.crystals,

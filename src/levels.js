@@ -78,10 +78,13 @@
         variant: 'advanced_court',
       },
       wind: {
-        enabled: false,
-        speed: 0,
-        direction: 0,
-        label: 'Calm',
+        enabled: true,
+        maxSpeedKnots: 24,
+        mirrorDriftRate: 0.065,
+        beamTorqueScale: 0.34,
+        calmRange: [4.5, 7.5],
+        gustRange: [4.0, 6.5],
+        initialDelay: 2.5,
       },
       crystals: {
         enabled: true,

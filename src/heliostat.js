@@ -369,15 +369,23 @@
       return deg > 0 ? `+${deg}°` : `${deg}°`;
     }
 
-    update(dt, input) {
-      if (!input || dt <= 0) return;
+    update(dt, input, wind = null) {
+      if (dt <= 0) return;
 
       const selected = this.getSelected();
-      if (!selected) return;
+      if (input && selected) {
+        const axis = input.getRotationAxis();
+        if (axis !== 0) {
+          this.rotateBy(selected.id, axis * KEYBOARD_ROTATION_SPEED * dt);
+        }
+      }
 
-      const axis = input.getRotationAxis();
-      if (axis !== 0) {
-        this.rotateBy(selected.id, axis * KEYBOARD_ROTATION_SPEED * dt);
+      const driftRate = wind?.enabled ? wind.getMirrorPerturbationRate() : 0;
+      if (Math.abs(driftRate) > 1e-6) {
+        for (let i = 0; i < this.heliostats.length; i += 1) {
+          const factor = 0.85 + (i % 3) * 0.15;
+          this.rotateBy(this.heliostats[i].id, driftRate * factor * dt);
+        }
       }
     }
   }
