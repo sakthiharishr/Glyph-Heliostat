@@ -5,7 +5,7 @@
 
   /**
    * HTML5 Canvas renderer.
-   * Handles responsive DPR-aware sizing and renders the stage and active state.
+   * Renders the ancient desert sandstone monolith court using pure Canvas 2D primitives.
    */
   class Renderer {
     constructor(canvas) {
@@ -55,116 +55,558 @@
       this.ctx.clearRect(0, 0, this.width, this.height);
     }
 
-    drawBackdrop() {
-      const { ctx, width, height } = this;
-
-      const sky = ctx.createLinearGradient(0, 0, 0, height);
-      sky.addColorStop(0, '#070c17');
-      sky.addColorStop(0.62, '#0f1b32');
-      sky.addColorStop(1, '#182842');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, width, height);
-
-      const sunX = width * 0.5;
-      const sunY = height * 0.28;
-      const glowRadius = Math.max(width, height) * 0.45;
-      const glow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, glowRadius);
-      glow.addColorStop(0, 'rgba(245, 185, 66, 0.18)');
-      glow.addColorStop(0.35, 'rgba(245, 185, 66, 0.06)');
-      glow.addColorStop(1, 'rgba(245, 185, 66, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, width, height);
+    getSceneMetrics() {
+      const { width, height } = this;
+      const horizonY = height * 0.44;
+      const sunX = width * 0.74;
+      const sunY = height * 0.17;
+      return { width, height, horizonY, sunX, sunY };
     }
 
-    drawObservatoryGrid(elapsedTime) {
-      const { ctx, width, height } = this;
-      const spacing = 48;
+    drawDesertSky(metrics) {
+      const { ctx } = this;
+      const { width, height, horizonY } = metrics;
+
+      const sky = ctx.createLinearGradient(0, 0, 0, horizonY + height * 0.08);
+      sky.addColorStop(0, '#2a4263');
+      sky.addColorStop(0.38, '#5e6b7c');
+      sky.addColorStop(0.7, '#c2834c');
+      sky.addColorStop(0.9, '#e7b16a');
+      sky.addColorStop(1, '#f3d18d');
+
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, horizonY + height * 0.12);
+    }
+
+    drawSun(metrics, elapsedTime) {
+      const { ctx } = this;
+      const { width, height, sunX, sunY } = metrics;
+      const sunRadius = Math.max(20, Math.min(width, height) * 0.055);
+      const pulse = 1 + Math.sin(elapsedTime * 0.9) * 0.03;
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(142, 160, 192, 0.06)';
-      ctx.lineWidth = 1;
 
-      ctx.beginPath();
-      for (let x = (width % spacing) / 2; x < width; x += spacing) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-      }
-      for (let y = (height % spacing) / 2; y < height; y += spacing) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-      }
-      ctx.stroke();
+      // Wide atmospheric solar bloom
+      const outerGlow = ctx.createRadialGradient(
+        sunX,
+        sunY,
+        sunRadius * 0.3,
+        sunX,
+        sunY,
+        Math.max(width, height) * 0.48
+      );
+      outerGlow.addColorStop(0, 'rgba(255, 240, 186, 0.55)');
+      outerGlow.addColorStop(0.18, 'rgba(249, 198, 102, 0.28)');
+      outerGlow.addColorStop(0.5, 'rgba(232, 146, 68, 0.1)');
+      outerGlow.addColorStop(1, 'rgba(232, 146, 68, 0)');
+      ctx.fillStyle = outerGlow;
+      ctx.fillRect(0, 0, width, height);
 
-      // Concentric astrolabe reference rings with gentle delta-time rotation
-      const cx = width / 2;
-      const cy = height * 0.46;
-      const baseRadius = Math.min(width, height) * 0.22;
-      const innerAngle = elapsedTime * 0.15;
-      const outerAngle = -elapsedTime * 0.08;
-
-      ctx.strokeStyle = 'rgba(245, 185, 66, 0.16)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Cardinal marker ticks rotating smoothly around the inner ring
-      for (let i = 0; i < 4; i += 1) {
-        const angle = innerAngle + (i * Math.PI) / 2;
-        const x1 = cx + Math.cos(angle) * (baseRadius - 5);
-        const y1 = cy + Math.sin(angle) * (baseRadius - 5);
-        const x2 = cx + Math.cos(angle) * (baseRadius + 5);
-        const y2 = cy + Math.sin(angle) * (baseRadius + 5);
+      // Subtle radiating solar beams
+      ctx.save();
+      ctx.translate(sunX, sunY);
+      ctx.rotate(elapsedTime * 0.03);
+      const rayCount = 12;
+      for (let i = 0; i < rayCount; i += 1) {
+        const angle = (i * Math.PI * 2) / rayCount;
+        const rayLen = sunRadius * (i % 2 === 0 ? 4.2 : 2.9) * pulse;
+        const rayGrad = ctx.createLinearGradient(0, 0, Math.cos(angle) * rayLen, Math.sin(angle) * rayLen);
+        rayGrad.addColorStop(0, 'rgba(255, 236, 175, 0.22)');
+        rayGrad.addColorStop(1, 'rgba(255, 236, 175, 0)');
+        ctx.strokeStyle = rayGrad;
+        ctx.lineWidth = i % 2 === 0 ? 3 : 1.5;
         ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
+        ctx.moveTo(Math.cos(angle) * sunRadius * 1.1, Math.sin(angle) * sunRadius * 1.1);
+        ctx.lineTo(Math.cos(angle) * rayLen, Math.sin(angle) * rayLen);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Solar disc
+      const discGrad = ctx.createRadialGradient(
+        sunX - sunRadius * 0.2,
+        sunY - sunRadius * 0.2,
+        sunRadius * 0.1,
+        sunX,
+        sunY,
+        sunRadius
+      );
+      discGrad.addColorStop(0, '#fffdf0');
+      discGrad.addColorStop(0.65, '#ffe596');
+      discGrad.addColorStop(1, '#f5b642');
+
+      ctx.shadowColor = 'rgba(255, 214, 110, 0.8)';
+      ctx.shadowBlur = sunRadius * 0.8;
+      ctx.fillStyle = discGrad;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    drawDistantLandscape(metrics) {
+      const { ctx } = this;
+      const { width, height, horizonY } = metrics;
+
+      ctx.save();
+
+      // Far sandstone mesas and eroded buttes
+      const mesaGrad = ctx.createLinearGradient(0, horizonY - height * 0.14, 0, horizonY + 12);
+      mesaGrad.addColorStop(0, '#a67353');
+      mesaGrad.addColorStop(1, '#cf9964');
+      ctx.fillStyle = mesaGrad;
+
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY + 8);
+      ctx.lineTo(0, horizonY - height * 0.05);
+      ctx.lineTo(width * 0.08, horizonY - height * 0.09);
+      ctx.lineTo(width * 0.18, horizonY - height * 0.09);
+      ctx.lineTo(width * 0.23, horizonY - height * 0.03);
+      ctx.lineTo(width * 0.34, horizonY - height * 0.04);
+      ctx.lineTo(width * 0.4, horizonY - height * 0.11);
+      ctx.lineTo(width * 0.49, horizonY - height * 0.11);
+      ctx.lineTo(width * 0.54, horizonY - height * 0.03);
+      ctx.lineTo(width * 0.67, horizonY - height * 0.02);
+      ctx.lineTo(width * 0.72, horizonY - height * 0.075);
+      ctx.lineTo(width * 0.81, horizonY - height * 0.075);
+      ctx.lineTo(width * 0.87, horizonY - height * 0.03);
+      ctx.lineTo(width, horizonY - height * 0.06);
+      ctx.lineTo(width, horizonY + 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Midground rolling sand dunes (warm sunlit crest + subtle shadow flank)
+      const backDuneGrad = ctx.createLinearGradient(0, horizonY - 12, 0, horizonY + height * 0.1);
+      backDuneGrad.addColorStop(0, '#d89b5b');
+      backDuneGrad.addColorStop(1, '#b67841');
+      ctx.fillStyle = backDuneGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY + 4);
+      ctx.quadraticCurveTo(width * 0.18, horizonY - height * 0.035, width * 0.38, horizonY + height * 0.015);
+      ctx.quadraticCurveTo(width * 0.58, horizonY + height * 0.05, width * 0.78, horizonY - height * 0.02);
+      ctx.quadraticCurveTo(width * 0.9, horizonY - height * 0.04, width, horizonY + 6);
+      ctx.lineTo(width, horizonY + height * 0.12);
+      ctx.lineTo(0, horizonY + height * 0.12);
+      ctx.closePath();
+      ctx.fill();
+
+      const frontDuneGrad = ctx.createLinearGradient(0, horizonY, 0, horizonY + height * 0.14);
+      frontDuneGrad.addColorStop(0, '#e1a866');
+      frontDuneGrad.addColorStop(1, '#bf7f43');
+      ctx.fillStyle = frontDuneGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY + height * 0.025);
+      ctx.quadraticCurveTo(width * 0.25, horizonY + height * 0.07, width * 0.52, horizonY + height * 0.02);
+      ctx.quadraticCurveTo(width * 0.78, horizonY - height * 0.02, width, horizonY + height * 0.035);
+      ctx.lineTo(width, horizonY + height * 0.16);
+      ctx.lineTo(0, horizonY + height * 0.16);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    drawSandyGround(metrics) {
+      const { ctx } = this;
+      const { width, height, horizonY } = metrics;
+      const groundTop = horizonY + height * 0.04;
+
+      ctx.save();
+      const sandGrad = ctx.createLinearGradient(0, groundTop, 0, height);
+      sandGrad.addColorStop(0, '#d69959');
+      sandGrad.addColorStop(0.45, '#c48345');
+      sandGrad.addColorStop(1, '#9d5f2f');
+      ctx.fillStyle = sandGrad;
+      ctx.fillRect(0, groundTop, width, height - groundTop);
+
+      // Subtle wind-swept sand ripple lines
+      ctx.strokeStyle = 'rgba(255, 224, 168, 0.14)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 6; i += 1) {
+        const y = groundTop + (height - groundTop) * (0.12 + i * 0.15);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(
+          width * 0.3,
+          y - 6,
+          width * 0.7,
+          y + 8,
+          width,
+          y - 3
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawSandstoneCourt(metrics, elapsedTime) {
+      const { ctx } = this;
+      const { width, height, horizonY } = metrics;
+
+      const courtTopY = horizonY + height * 0.075;
+      const courtBottomY = height * 0.94;
+      const topHalfW = width * 0.31;
+      const bottomHalfW = width * 0.45;
+      const cx = width * 0.5;
+
+      const tlX = cx - topHalfW;
+      const trX = cx + topHalfW;
+      const blX = cx - bottomHalfW;
+      const brX = cx + bottomHalfW;
+
+      ctx.save();
+
+      // Soft ambient court shadow on surrounding sand
+      ctx.fillStyle = 'rgba(56, 28, 10, 0.32)';
+      ctx.beginPath();
+      ctx.moveTo(tlX - 8, courtTopY + 6);
+      ctx.lineTo(trX + 8, courtTopY + 6);
+      ctx.lineTo(brX + 14, courtBottomY + 12);
+      ctx.lineTo(blX - 14, courtBottomY + 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main sandstone court slab surface
+      const courtGrad = ctx.createLinearGradient(cx + width * 0.15, courtTopY, cx - width * 0.15, courtBottomY);
+      courtGrad.addColorStop(0, '#e3b06f');
+      courtGrad.addColorStop(0.5, '#cf9454');
+      courtGrad.addColorStop(1, '#ae703a');
+
+      ctx.fillStyle = courtGrad;
+      ctx.beginPath();
+      ctx.moveTo(tlX, courtTopY);
+      ctx.lineTo(trX, courtTopY);
+      ctx.lineTo(brX, courtBottomY);
+      ctx.lineTo(blX, courtBottomY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Beveled front & side stone thickness
+      const rimDepth = Math.max(10, height * 0.022);
+      ctx.fillStyle = '#7e4c26';
+      ctx.beginPath();
+      ctx.moveTo(blX, courtBottomY);
+      ctx.lineTo(brX, courtBottomY);
+      ctx.lineTo(brX - 4, courtBottomY + rimDepth);
+      ctx.lineTo(blX + 4, courtBottomY + rimDepth);
+      ctx.closePath();
+      ctx.fill();
+
+      // Clip interior for clean perspective stone paving seams & central glyph inlay
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(tlX, courtTopY);
+      ctx.lineTo(trX, courtTopY);
+      ctx.lineTo(brX, courtBottomY);
+      ctx.lineTo(blX, courtBottomY);
+      ctx.closePath();
+      ctx.clip();
+
+      // Perspective paving joints
+      ctx.strokeStyle = 'rgba(92, 50, 20, 0.35)';
+      ctx.lineWidth = 1.2;
+
+      const cols = 8;
+      for (let i = 1; i < cols; i += 1) {
+        const t = i / cols;
+        const topX = tlX + (trX - tlX) * t;
+        const botX = blX + (brX - blX) * t;
+        ctx.beginPath();
+        ctx.moveTo(topX, courtTopY);
+        ctx.lineTo(botX, courtBottomY);
         ctx.stroke();
       }
 
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(outerAngle);
-      ctx.strokeStyle = 'rgba(95, 212, 232, 0.12)';
-      ctx.setLineDash([6, 8]);
-      ctx.beginPath();
-      ctx.arc(0, 0, baseRadius * 1.45, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      const rows = 5;
+      for (let r = 1; r < rows; r += 1) {
+        const t = Math.pow(r / rows, 1.15);
+        const y = courtTopY + (courtBottomY - courtTopY) * t;
+        const rowLeft = tlX + (blX - tlX) * t;
+        const rowRight = trX + (brX - trX) * t;
+
+        ctx.beginPath();
+        ctx.moveTo(rowLeft, y);
+        ctx.lineTo(rowRight, y);
+        ctx.stroke();
+
+        // Subtle sunlit top bevel on tile seams
+        ctx.strokeStyle = 'rgba(255, 229, 176, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(rowLeft, y + 1.5);
+        ctx.lineTo(rowRight, y + 1.5);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(92, 50, 20, 0.35)';
+      }
+
+      // Ancient central carved sun-glyph medallion in perspective
+      this.drawCourtGlyphMedallion(cx, (courtTopY + courtBottomY) * 0.51, bottomHalfW * 0.34, elapsedTime);
 
       ctx.restore();
-    }
 
-    drawTerraceHorizon() {
-      const { ctx, width, height } = this;
-      const deckHeight = Math.max(44, Math.round(height * 0.12));
-      const deckY = height - deckHeight;
-
-      ctx.save();
-      const terraceGrad = ctx.createLinearGradient(0, deckY, 0, height);
-      terraceGrad.addColorStop(0, '#141f35');
-      terraceGrad.addColorStop(1, '#090f1b');
-      ctx.fillStyle = terraceGrad;
-      ctx.fillRect(0, deckY, width, deckHeight);
-
-      ctx.strokeStyle = 'rgba(245, 185, 66, 0.28)';
+      // Crisp sunlit outer rim highlight
+      ctx.strokeStyle = 'rgba(255, 224, 160, 0.48)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(0, deckY);
-      ctx.lineTo(width, deckY);
+      ctx.moveTo(tlX, courtTopY);
+      ctx.lineTo(trX, courtTopY);
+      ctx.lineTo(brX, courtBottomY);
+      ctx.lineTo(blX, courtBottomY);
+      ctx.closePath();
       ctx.stroke();
+
+      ctx.restore();
+
+      return { courtTopY, courtBottomY, tlX, trX, blX, brX, cx };
+    }
+
+    drawCourtGlyphMedallion(cx, cy, radiusX, elapsedTime) {
+      const { ctx } = this;
+      const radiusY = radiusX * 0.42;
+      const glowPulse = 0.22 + Math.sin(elapsedTime * 1.4) * 0.06;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Recessed sandstone ring
+      ctx.fillStyle = 'rgba(116, 68, 30, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radiusX, radiusY, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Concentric carved channels with soft solar-glyph glow
+      ctx.strokeStyle = 'rgba(74, 39, 16, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radiusX, radiusY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 206, 98, ${glowPulse + 0.18})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radiusX * 0.78, radiusY * 0.78, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radiusX * 0.42, radiusY * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Radial glyph spokes (8 cardinal/ordinal rays)
+      for (let i = 0; i < 8; i += 1) {
+        const angle = (i * Math.PI) / 4;
+        const innerR = 0.42;
+        const outerR = i % 2 === 0 ? 0.96 : 0.78;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * radiusX * innerR, Math.sin(angle) * radiusY * innerR);
+        ctx.lineTo(Math.cos(angle) * radiusX * outerR, Math.sin(angle) * radiusY * outerR);
+        ctx.stroke();
+      }
+
       ctx.restore();
     }
 
-    drawStateOverlay(state) {
-      const { ctx, width, height } = this;
-      const centerX = width / 2;
-      const centerY = height * 0.46;
-      const titleSize = Math.max(22, Math.min(38, Math.round(width * 0.04)));
-      const subtitleSize = Math.max(12, Math.min(16, Math.round(width * 0.017)));
+    drawSandstonePillars(metrics, court, elapsedTime) {
+      const { width, height, sunX, sunY } = metrics;
+      const { courtTopY, courtBottomY, tlX, trX, blX, brX } = court;
+
+      // Four framing monoliths: two rear court obelisks, two foreground sandstone pillars
+      const pillars = [
+        {
+          x: tlX + width * 0.025,
+          y: courtTopY + (courtBottomY - courtTopY) * 0.06,
+          baseW: Math.max(18, width * 0.028),
+          height: height * 0.21,
+          scale: 0.85,
+        },
+        {
+          x: trX - width * 0.025,
+          y: courtTopY + (courtBottomY - courtTopY) * 0.06,
+          baseW: Math.max(18, width * 0.028),
+          height: height * 0.21,
+          scale: 0.85,
+        },
+        {
+          x: blX + width * 0.045,
+          y: courtBottomY - (courtBottomY - courtTopY) * 0.16,
+          baseW: Math.max(26, width * 0.04),
+          height: height * 0.33,
+          scale: 1,
+        },
+        {
+          x: brX - width * 0.045,
+          y: courtBottomY - (courtBottomY - courtTopY) * 0.16,
+          baseW: Math.max(26, width * 0.04),
+          height: height * 0.33,
+          scale: 1,
+        },
+      ];
+
+      for (let i = 0; i < pillars.length; i += 1) {
+        this.drawSinglePillar(pillars[i], sunX, sunY, elapsedTime, i);
+      }
+    }
+
+    drawSinglePillar(pillar, sunX, sunY, elapsedTime, index) {
+      const { ctx } = this;
+      const { x, y, baseW, height: pHeight } = pillar;
+      const topW = baseW * 0.72;
+      const halfBase = baseW / 2;
+      const halfTop = topW / 2;
+      const sideOffset = baseW * 0.24;
+      const topY = y - pHeight;
+
+      ctx.save();
+
+      // Directional cast shadow away from the sun
+      const dx = x - sunX;
+      const dy = y - sunY;
+      const len = Math.hypot(dx, dy) || 1;
+      const shadowLen = pHeight * 0.78;
+      const sx = x + (dx / len) * shadowLen;
+      const sy = y + Math.max(12, (dy / len) * shadowLen * 0.32);
+
+      const shadowGrad = ctx.createLinearGradient(x, y, sx, sy);
+      shadowGrad.addColorStop(0, 'rgba(54, 26, 10, 0.42)');
+      shadowGrad.addColorStop(1, 'rgba(54, 26, 10, 0)');
+      ctx.fillStyle = shadowGrad;
+      ctx.beginPath();
+      ctx.moveTo(x - halfBase, y);
+      ctx.lineTo(x + halfBase, y);
+      ctx.lineTo(sx + halfTop * 0.6, sy);
+      ctx.lineTo(sx - halfTop * 0.6, sy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Stepped stone plinth base
+      const plinthH = Math.max(8, pHeight * 0.08);
+      ctx.fillStyle = '#9a6033';
+      ctx.fillRect(x - halfBase * 1.25, y - plinthH, baseW * 1.25, plinthH);
+      ctx.strokeStyle = 'rgba(255, 220, 155, 0.3)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - halfBase * 1.25, y - plinthH, baseW * 1.25, plinthH);
+
+      // Left shaded face (facing away from sun on upper-right)
+      const leftFaceGrad = ctx.createLinearGradient(x - halfBase, topY, x, y);
+      leftFaceGrad.addColorStop(0, '#965c32');
+      leftFaceGrad.addColorStop(1, '#6f4020');
+      ctx.fillStyle = leftFaceGrad;
+      ctx.beginPath();
+      ctx.moveTo(x - halfBase, y - plinthH);
+      ctx.lineTo(x, y - plinthH);
+      ctx.lineTo(x, topY);
+      ctx.lineTo(x - halfTop, topY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right sunlit face (catching warm desert sunlight)
+      const rightFaceGrad = ctx.createLinearGradient(x, topY, x + halfBase + sideOffset, y);
+      rightFaceGrad.addColorStop(0, '#f0be7a');
+      rightFaceGrad.addColorStop(0.6, '#d99a56');
+      rightFaceGrad.addColorStop(1, '#b5743c');
+      ctx.fillStyle = rightFaceGrad;
+      ctx.beginPath();
+      ctx.moveTo(x, y - plinthH);
+      ctx.lineTo(x + halfBase + sideOffset * 0.4, y - plinthH);
+      ctx.lineTo(x + halfTop + sideOffset * 0.25, topY + 6);
+      ctx.lineTo(x, topY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Obelisk capstone peak
+      ctx.fillStyle = '#f5cb86';
+      ctx.beginPath();
+      ctx.moveTo(x - halfTop, topY + 6);
+      ctx.lineTo(x, topY - pHeight * 0.09);
+      ctx.lineTo(x + halfTop + sideOffset * 0.25, topY + 6);
+      ctx.lineTo(x, topY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Weathered sandstone horizontal strata bands
+      ctx.strokeStyle = 'rgba(72, 38, 16, 0.26)';
+      ctx.lineWidth = 1;
+      for (let b = 1; b <= 3; b += 1) {
+        const bandY = topY + pHeight * (b * 0.22);
+        const lerpW = halfTop + (halfBase - halfTop) * (b * 0.22);
+        ctx.beginPath();
+        ctx.moveTo(x - lerpW, bandY + 2);
+        ctx.lineTo(x, bandY);
+        ctx.lineTo(x + lerpW + sideOffset * 0.3, bandY + 2);
+        ctx.stroke();
+      }
+
+      // Carved ancient glyph ornament on sunlit pillar shaft
+      const glyphY = topY + pHeight * 0.38;
+      const glyphSize = baseW * 0.22;
+      const shimmer = 0.38 + Math.sin(elapsedTime * 1.6 + index * 1.2) * 0.14;
+
+      ctx.strokeStyle = 'rgba(84, 42, 16, 0.65)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x + glyphSize * 0.85, glyphY - glyphSize * 1.2);
+      ctx.lineTo(x + glyphSize * 1.45, glyphY);
+      ctx.lineTo(x + glyphSize * 0.85, glyphY + glyphSize * 1.2);
+      ctx.lineTo(x + glyphSize * 0.25, glyphY);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 218, 118, ${shimmer})`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(x + glyphSize * 0.85, glyphY, glyphSize * 0.28, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x + glyphSize * 0.85, glyphY + glyphSize * 1.5);
+      ctx.lineTo(x + glyphSize * 0.85, glyphY + glyphSize * 2.9);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    drawAtmosphericLighting(metrics) {
+      const { ctx } = this;
+      const { width, height, sunX, sunY } = metrics;
+
+      ctx.save();
+
+      // Diagonal sunbeam wash across the monolith court
+      const wash = ctx.createLinearGradient(sunX, sunY, width * 0.15, height);
+      wash.addColorStop(0, 'rgba(255, 224, 150, 0.12)');
+      wash.addColorStop(0.55, 'rgba(255, 200, 120, 0.04)');
+      wash.addColorStop(1, 'rgba(255, 200, 120, 0)');
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, width, height);
+
+      // Gentle edge vignette to ground the viewport
+      const vignette = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.5,
+        Math.min(width, height) * 0.35,
+        width * 0.5,
+        height * 0.5,
+        Math.max(width, height) * 0.78
+      );
+      vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vignette.addColorStop(1, 'rgba(18, 10, 4, 0.38)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.restore();
+    }
+
+    drawStateOverlay(metrics, state) {
+      const { ctx } = this;
+      const { width, height } = metrics;
+      const centerX = width * 0.5;
+      const bannerY = Math.max(46, height * 0.13);
+      const titleSize = Math.max(18, Math.min(30, Math.round(width * 0.032)));
+      const subtitleSize = Math.max(11, Math.min(14, Math.round(width * 0.015)));
 
       const stateLabels = {
-        boot: 'Initializing Observatory...',
-        menu: 'Game Loop Active — Ready for Mechanics',
-        playing: 'Simulation Running',
+        boot: 'Initializing Sanctuary...',
+        menu: 'Sandstone Monolith Court — Ready',
+        playing: 'Solar Alignment Active',
         paused: 'Simulation Paused',
         level_complete: 'Alignment Complete',
         game_over: 'Resonance Lost',
@@ -176,13 +618,17 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      ctx.fillStyle = '#f5b942';
-      ctx.font = `700 ${titleSize}px system-ui, -apple-system, sans-serif`;
-      ctx.fillText('GLYPH HELIOSTAT', centerX, centerY - 14);
+      ctx.shadowColor = 'rgba(24, 14, 6, 0.75)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 2;
 
-      ctx.fillStyle = '#9bb0d3';
-      ctx.font = `400 ${subtitleSize}px system-ui, -apple-system, sans-serif`;
-      ctx.fillText(subtitle, centerX, centerY + 20);
+      ctx.fillStyle = '#fff3d1';
+      ctx.font = `700 ${titleSize}px system-ui, -apple-system, sans-serif`;
+      ctx.fillText('GLYPH HELIOSTAT', centerX, bannerY);
+
+      ctx.fillStyle = '#f8d89c';
+      ctx.font = `500 ${subtitleSize}px system-ui, -apple-system, sans-serif`;
+      ctx.fillText(subtitle, centerX, bannerY + titleSize * 0.85);
       ctx.restore();
     }
 
@@ -194,12 +640,18 @@
 
       const elapsedTime = frameState.elapsedTime || 0;
       const state = frameState.state || 'menu';
+      const metrics = this.getSceneMetrics();
 
       this.clear();
-      this.drawBackdrop();
-      this.drawObservatoryGrid(elapsedTime);
-      this.drawTerraceHorizon();
-      this.drawStateOverlay(state);
+      this.drawDesertSky(metrics);
+      this.drawSun(metrics, elapsedTime);
+      this.drawDistantLandscape(metrics);
+      this.drawSandyGround(metrics);
+
+      const court = this.drawSandstoneCourt(metrics, elapsedTime);
+      this.drawSandstonePillars(metrics, court, elapsedTime);
+      this.drawAtmosphericLighting(metrics);
+      this.drawStateOverlay(metrics, state);
     }
   }
 

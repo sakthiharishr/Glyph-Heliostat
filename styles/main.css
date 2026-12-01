@@ -1,14 +1,14 @@
 :root {
-  --bg-deep: #060a14;
-  --bg-horizon: #101a2f;
-  --surface-glass: rgba(14, 22, 39, 0.82);
-  --surface-pill: rgba(23, 35, 60, 0.72);
-  --border-subtle: rgba(142, 160, 192, 0.18);
-  --border-accent: rgba(245, 185, 66, 0.35);
-  --text-primary: #eef2f9;
-  --text-muted: #8ea0c0;
+  --bg-deep: #1b120b;
+  --bg-horizon: #2d1e13;
+  --surface-glass: rgba(29, 20, 14, 0.84);
+  --surface-pill: rgba(48, 33, 21, 0.78);
+  --border-subtle: rgba(232, 185, 118, 0.22);
+  --border-accent: rgba(245, 185, 66, 0.45);
+  --text-primary: #fbf2e3;
+  --text-muted: #c8ad8d;
   --accent-solar: #f5b942;
-  --accent-cyan: #5fd4e8;
+  --accent-cyan: #f4d078;
 }
 
 *,
