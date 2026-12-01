@@ -63,16 +63,47 @@
       return { width, height, horizonY, sunX, sunY };
     }
 
-    drawDesertSky(metrics) {
+    lerpChannel(a, b, t) {
+      return Math.round(a + (b - a) * t);
+    }
+
+    lerpRgb(c1, c2, t) {
+      const clamped = Math.min(1, Math.max(0, t));
+      const r = this.lerpChannel(c1[0], c2[0], clamped);
+      const g = this.lerpChannel(c1[1], c2[1], clamped);
+      const b = this.lerpChannel(c1[2], c2[2], clamped);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    drawDesertSky(metrics, dayProgress = 0.5) {
       const { ctx } = this;
       const { width, height, horizonY } = metrics;
 
+      // Blend smoothly: Dawn (0.0) -> Midday (0.5) -> Dusk (1.0)
+      const isAfternoon = dayProgress > 0.5;
+      const blendT = isAfternoon ? (dayProgress - 0.5) * 2 : dayProgress * 2;
+
+      const dawnZenith = [53, 83, 122];
+      const noonZenith = [42, 74, 118];
+      const duskZenith = [38, 36, 71];
+
+      const dawnHorizon = [224, 162, 102];
+      const noonHorizon = [243, 209, 141];
+      const duskHorizon = [212, 118, 66];
+
+      const zenithColor = isAfternoon
+        ? this.lerpRgb(noonZenith, duskZenith, blendT)
+        : this.lerpRgb(dawnZenith, noonZenith, blendT);
+      const horizonColor = isAfternoon
+        ? this.lerpRgb(noonHorizon, duskHorizon, blendT)
+        : this.lerpRgb(dawnHorizon, noonHorizon, blendT);
+
       const sky = ctx.createLinearGradient(0, 0, 0, horizonY + height * 0.08);
-      sky.addColorStop(0, '#2a4263');
-      sky.addColorStop(0.38, '#5e6b7c');
-      sky.addColorStop(0.7, '#c2834c');
-      sky.addColorStop(0.9, '#e7b16a');
-      sky.addColorStop(1, '#f3d18d');
+      sky.addColorStop(0, zenithColor);
+      sky.addColorStop(0.42, isAfternoon ? '#6a6578' : '#5e6b7c');
+      sky.addColorStop(0.74, '#c2834c');
+      sky.addColorStop(0.92, '#e7b16a');
+      sky.addColorStop(1, horizonColor);
 
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, width, horizonY + height * 0.12);
@@ -1090,14 +1121,36 @@
       ctx.fill();
       ctx.shadowBlur = 0;
 
-      // Label tag above the collector
-      const labelY = y - radius - 12 * scale;
+      // Individual collector accumulated illumination progress arc
+      const progress = Math.min(1, Math.max(0, collector.illuminationProgress || 0));
+      if (progress > 0) {
+        const arcRadius = radius + 6 * scale;
+        const startAngle = -Math.PI / 2;
+        const endAngle = startAngle + Math.PI * 2 * progress;
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 2.6 * scale;
+        ctx.beginPath();
+        ctx.arc(x, y, arcRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = progress >= 1 ? '#7ef7b2' : '#ffd86b';
+        ctx.lineWidth = 2.8 * scale;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(x, y, arcRadius, startAngle, endAngle);
+        ctx.stroke();
+      }
+
+      // Label tag above the collector (includes individual progress %)
+      const labelY = y - radius - 14 * scale;
+      const pct = Math.round(progress * 100);
       ctx.font = `700 ${Math.max(10, Math.round(11 * scale))}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = isLit ? '#fff3bf' : '#d8c2a3';
       ctx.fillText(
-        isLit ? `${collector.label} • LIT` : collector.label,
+        isLit ? `${collector.label} • LIT (${pct}%)` : `${collector.label} (${pct}%)`,
         x,
         labelY
       );
@@ -1136,7 +1189,7 @@
       ctx.restore();
     }
 
-    drawStateOverlay(metrics, state) {
+    drawStateOverlay(metrics, state, daylight = {}) {
       const { ctx } = this;
       const { width, height } = metrics;
       const centerX = width * 0.5;
@@ -1144,13 +1197,18 @@
       const titleSize = Math.max(18, Math.min(30, Math.round(width * 0.032)));
       const subtitleSize = Math.max(11, Math.min(14, Math.round(width * 0.015)));
 
+      const timeLabel = daylight.timeOfDay
+        ? `${daylight.timeOfDay} (${daylight.clock || ''})`
+        : 'Daylight Active';
+      const illumPct = Math.round((daylight.overallProgress || 0) * 100);
+
       const stateLabels = {
         boot: 'Initializing Sanctuary...',
         menu: 'Sandstone Monolith Court — Ready',
-        playing: 'Solar Alignment Active',
-        paused: 'Simulation Paused',
-        level_complete: 'Alignment Complete',
-        game_over: 'Resonance Lost',
+        playing: `${timeLabel} — Illumination ${illumPct}%`,
+        paused: `Simulation Paused — ${timeLabel}`,
+        level_complete: `Daylight Complete — ${illumPct}% Illumination Achieved`,
+        game_over: `Daylight Lost — ${illumPct}% Illumination`,
       };
 
       const subtitle = stateLabels[state] || 'Ready';
@@ -1181,13 +1239,14 @@
 
       const elapsedTime = frameState.elapsedTime || 0;
       const state = frameState.state || 'menu';
+      const daylight = frameState.daylight || {};
       const heliostats = frameState.heliostats || [];
       const collectors = frameState.collectors || [];
       const rays = frameState.rays || [];
       const metrics = this.getSceneMetrics(frameState.sun);
 
       this.clear();
-      this.drawDesertSky(metrics);
+      this.drawDesertSky(metrics, daylight.progress ?? 0.5);
       this.drawSun(metrics, elapsedTime);
       this.drawDistantLandscape(metrics);
       this.drawSandyGround(metrics);
@@ -1198,7 +1257,7 @@
       this.drawCollectors(metrics, collectors, elapsedTime);
       this.drawLightRays(metrics, rays, elapsedTime);
       this.drawAtmosphericLighting(metrics);
-      this.drawStateOverlay(metrics, state);
+      this.drawStateOverlay(metrics, state, daylight);
     }
   }
 
