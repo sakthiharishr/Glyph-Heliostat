@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glyph Heliostat</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="app-header">
+      <h1 class="app-title">Glyph Heliostat</h1>
+      <p id="status-readout" class="status-readout">Initializing...</p>
+    </header>
+
+    <main class="stage-container">
+      <canvas id="game-canvas" width="960" height="600" aria-label="Glyph Heliostat Game Canvas">
+        Your browser does not support HTML5 Canvas.
+      </canvas>
+    </main>
+  </div>
+
+  <!-- Configuration & Core Subsystems -->
+  <script defer src="src/levels.js"></script>
+  <script defer src="src/wind.js"></script>
+  <script defer src="src/heliostat.js"></script>
+  <script defer src="src/collectors.js"></script>
+  <script defer src="src/crystals.js"></script>
+  <script defer src="src/input.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/game.js"></script>
+
+  <!-- Entry Point -->
+  <script defer src="src/main.js"></script>
+</body>
+</html>
