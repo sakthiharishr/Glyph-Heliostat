@@ -25,6 +25,7 @@
         dayDuration: 60,
         targetCoverage: 0.5,
         passThreshold: 0.75,
+        minCollectorRatio: 0.6,
         startupGraceSeconds: 6,
         consecutiveMissTolerance: 22,
       },

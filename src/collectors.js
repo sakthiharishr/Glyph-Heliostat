@@ -196,6 +196,15 @@
       return Math.min(1, Math.max(0, total / this.collectors.length));
     }
 
+    getMinProgress() {
+      if (this.collectors.length === 0) return 0;
+      let min = 1;
+      for (let i = 0; i < this.collectors.length; i += 1) {
+        min = Math.min(min, this.collectors[i].illuminationProgress);
+      }
+      return Math.min(1, Math.max(0, min));
+    }
+
     getAll() {
       return this.collectors;
     }

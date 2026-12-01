@@ -18,6 +18,7 @@
     dayDuration: 60,
     targetCoverage: 0.55,
     passThreshold: 0.8,
+    minCollectorRatio: 0.6,
     startupGraceSeconds: 5,
     consecutiveMissTolerance: 20,
   });
@@ -31,6 +32,7 @@
       this.dayDuration = DaylightConfig.dayDuration;
       this.targetCoverage = DaylightConfig.targetCoverage;
       this.passThreshold = DaylightConfig.passThreshold;
+      this.minCollectorRatio = DaylightConfig.minCollectorRatio;
       this.startupGraceSeconds = DaylightConfig.startupGraceSeconds;
       this.consecutiveMissTolerance = DaylightConfig.consecutiveMissTolerance;
 
@@ -43,7 +45,9 @@
       this.missedTime = 0;
       this.toleranceRemaining = 1;
       this.overallProgress = 0;
+      this.minCollectorProgress = 0;
       this.outcome = null;
+      this.failureReason = null;
     }
 
     init(config = {}) {
@@ -55,6 +59,10 @@
       this.passThreshold = Math.min(
         1,
         Math.max(0.1, config.passThreshold ?? DaylightConfig.passThreshold)
+      );
+      this.minCollectorRatio = Math.min(
+        1,
+        Math.max(0, config.minCollectorRatio ?? DaylightConfig.minCollectorRatio)
       );
       this.startupGraceSeconds = Math.max(
         0,
@@ -71,7 +79,9 @@
       this.missedTime = 0;
       this.toleranceRemaining = 1;
       this.overallProgress = 0;
+      this.minCollectorProgress = 0;
       this.outcome = null;
+      this.failureReason = null;
       this.updateSun(0);
     }
 
@@ -117,6 +127,7 @@
 
       collectorSystem.accumulateIllumination(dt);
       this.overallProgress = collectorSystem.getOverallProgress();
+      this.minCollectorProgress = collectorSystem.getMinProgress();
 
       const litCount = collectorSystem.getIlluminatedCount();
       if (litCount > 0) {
@@ -131,14 +142,27 @@
         Math.max(0, 1 - this.unlitStreak / this.consecutiveMissTolerance)
       );
 
-      if (this.overallProgress >= 1) {
+      if (this.overallProgress >= 1 && this.minCollectorProgress >= 1) {
         this.outcome = 'complete';
+        this.failureReason = null;
       } else if (this.unlitStreak >= this.consecutiveMissTolerance) {
         this.outcome = 'failed';
+        this.failureReason = 'tolerance_exceeded';
       } else if (this.dayProgress >= 1) {
-        this.outcome = this.overallProgress >= this.passThreshold ? 'complete' : 'failed';
+        const overallMet = this.overallProgress >= this.passThreshold;
+        const perCollectorMet = this.minCollectorProgress >= this.minCollectorRatio;
+        if (overallMet && perCollectorMet) {
+          this.outcome = 'complete';
+          this.failureReason = null;
+        } else {
+          this.outcome = 'failed';
+          this.failureReason = overallMet
+            ? 'collector_under_target'
+            : 'insufficient_illumination';
+        }
       } else {
         this.outcome = null;
+        this.failureReason = null;
       }
 
       return this.outcome;
@@ -153,10 +177,12 @@
         timeOfDay: this.getTimeOfDayLabel(),
         clock: this.getSimulatedClock(),
         overallProgress: this.overallProgress,
+        minCollectorProgress: this.minCollectorProgress,
         toleranceRemaining: this.toleranceRemaining,
         unlitStreak: this.unlitStreak,
         missedTime: this.missedTime,
         outcome: this.outcome,
+        failureReason: this.failureReason,
       };
     }
   }
@@ -494,8 +520,10 @@
 
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+      const restartBtn = doc.getElementById('restart-btn');
       primaryBtn?.addEventListener?.('click', this._onPrimaryOverlayAction);
       secondaryBtn?.addEventListener?.('click', this._onSecondaryOverlayAction);
+      restartBtn?.addEventListener?.('click', this._onSecondaryOverlayAction);
       this._overlayBound = true;
     }
 
@@ -506,8 +534,10 @@
 
       const primaryBtn = doc.getElementById('overlay-primary-btn');
       const secondaryBtn = doc.getElementById('overlay-secondary-btn');
+      const restartBtn = doc.getElementById('restart-btn');
       primaryBtn?.removeEventListener?.('click', this._onPrimaryOverlayAction);
       secondaryBtn?.removeEventListener?.('click', this._onSecondaryOverlayAction);
+      restartBtn?.removeEventListener?.('click', this._onSecondaryOverlayAction);
       this._overlayBound = false;
     }
 
@@ -515,6 +545,9 @@
       const doc = global.document;
       const overlay = doc?.getElementById('stage-overlay');
       if (!overlay) return;
+
+      const card = overlay.querySelector?.('.overlay-card');
+      card?.classList?.remove('overlay-card--win', 'overlay-card--lose');
 
       if (this.state === GameState.PLAYING || this.state === GameState.BOOT) {
         overlay.hidden = true;
@@ -574,33 +607,41 @@
       }
 
       if (this.state === GameState.LEVEL_COMPLETE) {
-        if (kickerEl) kickerEl.textContent = `${levelLabel} • Complete`;
-        if (titleEl) titleEl.textContent = 'Sanctuary Illuminated!';
+        card?.classList?.add('overlay-card--win');
+        if (kickerEl) kickerEl.textContent = `${levelLabel} • Victory`;
+        if (titleEl) titleEl.textContent = 'You Won! Sanctuary Illuminated';
         if (bodyEl) {
           bodyEl.textContent =
-            'You kept the moving collectors energized across the desert day.';
+            'Required illumination was successfully maintained for both moving collectors.';
         }
         if (statsEl) {
           statsEl.textContent = `Illumination: ${illumPct}% • ${collectorBreakdown} • Remaining Daylight: ${snap.remainingSeconds}s`;
         }
-        if (primaryBtn) primaryBtn.textContent = 'Replay Level 1';
+        if (primaryBtn) primaryBtn.textContent = 'Restart Level 1';
         if (secondaryBtn) secondaryBtn.hidden = true;
         return;
       }
 
       if (this.state === GameState.GAME_OVER) {
-        const lostByTolerance = snap.toleranceRemaining <= 0;
-        if (kickerEl) kickerEl.textContent = `${levelLabel} • Incomplete`;
-        if (titleEl) titleEl.textContent = 'Daylight Lost';
+        card?.classList?.add('overlay-card--lose');
+        if (kickerEl) kickerEl.textContent = `${levelLabel} • Defeat`;
+        if (titleEl) titleEl.textContent = 'Level Failed — Daylight Lost';
         if (bodyEl) {
-          bodyEl.textContent = lostByTolerance
-            ? 'Collectors remained unlit beyond the allowed tolerance window.'
-            : 'The sun set before reaching the target illumination level.';
+          if (snap.failureReason === 'tolerance_exceeded') {
+            bodyEl.textContent =
+              'Collectors remained unlit longer than the allowed tolerance window.';
+          } else if (snap.failureReason === 'collector_under_target') {
+            bodyEl.textContent =
+              'One of the collectors did not receive enough sunlight before dusk.';
+          } else {
+            bodyEl.textContent =
+              'The sun set before the required overall illumination was achieved.';
+          }
         }
         if (statsEl) {
           statsEl.textContent = `Illumination: ${illumPct}% • ${collectorBreakdown}`;
         }
-        if (primaryBtn) primaryBtn.textContent = 'Retry Level 1';
+        if (primaryBtn) primaryBtn.textContent = 'Restart Level 1';
         if (secondaryBtn) secondaryBtn.hidden = true;
       }
     }

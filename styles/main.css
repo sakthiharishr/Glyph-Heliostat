@@ -132,10 +132,38 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.hud-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
 .status-readout {
   font-size: 0.8rem;
   color: var(--accent-cyan);
   white-space: nowrap;
+}
+
+.hud-action-btn {
+  appearance: none;
+  padding: 0.28rem 0.65rem;
+  border-radius: 7px;
+  border: 1px solid var(--border-accent);
+  background: rgba(48, 33, 21, 0.85);
+  color: var(--accent-solar);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 120ms ease, transform 100ms ease;
+}
+
+.hud-action-btn:hover {
+  filter: brightness(1.12);
+}
+
+.hud-action-btn:active {
+  transform: translateY(1px);
 }
 
 .game-container {
@@ -192,6 +220,24 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+}
+
+.overlay-card--win {
+  border-color: rgba(126, 247, 178, 0.72);
+  box-shadow: 0 0 36px rgba(126, 247, 178, 0.18), 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.overlay-card--win .overlay-kicker {
+  color: #7ef7b2;
+}
+
+.overlay-card--lose {
+  border-color: rgba(255, 126, 95, 0.75);
+  box-shadow: 0 0 36px rgba(255, 110, 80, 0.18), 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.overlay-card--lose .overlay-kicker {
+  color: #ff9a85;
 }
 
 .overlay-kicker {
