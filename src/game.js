@@ -231,6 +231,7 @@
       this.bindOverlayControls();
 
       this.input.init({
+        isInteractive: () => this.state === GameState.PLAYING,
         hitTest: (x, y) =>
           this.heliostats.hitTest(x, y, this.renderer.width, this.renderer.height),
         onSelect: (id) => {
@@ -260,6 +261,7 @@
         onBeamTiltTo: (angle) => {
           if (this.state !== GameState.PLAYING) return;
           this.crystals.setBeamTilt(angle);
+          this.updateCrystalReadout();
         },
         onTogglePause: () => {
           this.togglePause();
@@ -377,6 +379,9 @@
       }
 
       this.state = nextState;
+      if (nextState !== GameState.PLAYING) {
+        this.input.clearActiveInputs();
+      }
       this.updateStatusReadout();
       this.updateOverlay();
 
@@ -752,6 +757,7 @@
         collectors: this.collectors.getAll(),
         crystals: this.crystals,
         rays: this.heliostats.getRays(),
+        interaction: this.input.getInteractionState(),
       });
     }
 

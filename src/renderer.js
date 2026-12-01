@@ -708,7 +708,7 @@
       ctx.closePath();
     }
 
-    drawHeliostats(metrics, heliostats, elapsedTime) {
+    drawHeliostats(metrics, heliostats, elapsedTime, interaction = {}) {
       if (!Array.isArray(heliostats) || heliostats.length === 0) return;
 
       const sorted = [...heliostats].sort(
@@ -716,11 +716,11 @@
       );
 
       for (let i = 0; i < sorted.length; i += 1) {
-        this.drawSingleHeliostat(metrics, sorted[i], elapsedTime);
+        this.drawSingleHeliostat(metrics, sorted[i], elapsedTime, interaction);
       }
     }
 
-    drawSingleHeliostat(metrics, heliostat, elapsedTime) {
+    drawSingleHeliostat(metrics, heliostat, elapsedTime, interaction = {}) {
       const { ctx } = this;
       const { width, height, sunX, sunY } = metrics;
       const layout = ns.getHeliostatLayout(heliostat, width, height);
@@ -741,6 +741,10 @@
         mirrorThick,
       } = layout;
       const isSelected = Boolean(heliostat.selected);
+      const isHovered = interaction.hoveredHeliostatId === heliostat.id;
+      const isAdjusting =
+        interaction.draggingHeliostatId === heliostat.id ||
+        (isSelected && Boolean(interaction.rotatingWithKeys));
 
       ctx.save();
 
@@ -764,14 +768,27 @@
       ctx.closePath();
       ctx.fill();
 
+      // Hover ring on unselected mount
+      if (!isSelected && isHovered) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 224, 150, 0.55)';
+        ctx.lineWidth = 1.6 * scale;
+        ctx.beginPath();
+        ctx.ellipse(x, y + 2 * scale, plinthW * 0.72, plinthH * 1.05, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Selection aura ring on the sandstone court beneath the selected mount
       if (isSelected) {
-        const pulse = 0.65 + Math.sin(elapsedTime * 3.2) * 0.2;
+        const pulse = (isAdjusting ? 0.88 : 0.65) + Math.sin(elapsedTime * (isAdjusting ? 6 : 3.2)) * 0.16;
         ctx.save();
-        ctx.strokeStyle = `rgba(255, 218, 108, ${pulse})`;
-        ctx.lineWidth = 2.2 * scale;
-        ctx.shadowColor = 'rgba(255, 206, 84, 0.75)';
-        ctx.shadowBlur = 12 * scale;
+        ctx.strokeStyle = isAdjusting
+          ? `rgba(142, 240, 255, ${pulse})`
+          : `rgba(255, 218, 108, ${pulse})`;
+        ctx.lineWidth = (isAdjusting ? 2.8 : 2.2) * scale;
+        ctx.shadowColor = isAdjusting ? 'rgba(127, 224, 245, 0.85)' : 'rgba(255, 206, 84, 0.75)';
+        ctx.shadowBlur = (isAdjusting ? 16 : 12) * scale;
         ctx.beginPath();
         ctx.ellipse(x, y + 2 * scale, plinthW * 0.78, plinthH * 1.15, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -876,8 +893,10 @@
         const curA = (heliostat.angle || 0) - Math.PI / 2;
 
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 226, 148, 0.38)';
-        ctx.lineWidth = 1.4 * scale;
+        ctx.strokeStyle = isAdjusting
+          ? 'rgba(142, 240, 255, 0.68)'
+          : 'rgba(255, 226, 148, 0.38)';
+        ctx.lineWidth = (isAdjusting ? 2.1 : 1.4) * scale;
         ctx.beginPath();
         ctx.arc(x, pivotY, arcRadius, minA, maxA);
         ctx.stroke();
@@ -928,9 +947,9 @@
       this.drawRoundedRect(-halfLen, -halfThick, mirrorLen, mirrorThick * 0.72, 3 * scale);
       ctx.fill();
 
-      if (isSelected) {
-        ctx.strokeStyle = '#fff3b8';
-        ctx.lineWidth = 1.6 * scale;
+      if (isSelected || isHovered) {
+        ctx.strokeStyle = isAdjusting ? '#9af2ff' : isSelected ? '#fff3b8' : 'rgba(255, 232, 168, 0.75)';
+        ctx.lineWidth = (isAdjusting ? 2.1 : 1.6) * scale;
         ctx.stroke();
       }
 
@@ -1252,7 +1271,7 @@
       ctx.restore();
     }
 
-    drawCrystalAssembly(metrics, crystalSystem, elapsedTime) {
+    drawCrystalAssembly(metrics, crystalSystem, elapsedTime, interaction = {}) {
       if (!crystalSystem || !crystalSystem.enabled || typeof ns.getCrystalAssemblyLayout !== 'function') {
         return;
       }
@@ -1279,6 +1298,9 @@
       const isShattered = Boolean(crystalSystem.crystal?.shattered);
       const isDanger = integrity < 0.35;
       const isDrifting = integrity < 0.65;
+      const isBeamHovered = Boolean(interaction.hoveredBeam);
+      const isBeamAdjusting =
+        interaction.draggingType === 'beam' || Boolean(interaction.tiltingBeamWithKeys);
 
       ctx.save();
 
@@ -1343,8 +1365,12 @@
       ctx.beginPath();
       this.drawRoundedRect(-halfBeam, -halfThick, beamLen, beamThick, 3 * scale);
       ctx.fill();
-      ctx.strokeStyle = '#f4cb77';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = isBeamAdjusting
+        ? '#9af2ff'
+        : isBeamHovered
+          ? '#fff0b3'
+          : '#f4cb77';
+      ctx.lineWidth = isBeamAdjusting ? 2.1 : isBeamHovered ? 1.7 : 1.3;
       ctx.stroke();
 
       // Bronze counterweight end-caps
@@ -1734,6 +1760,7 @@
       const collectors = frameState.collectors || [];
       const crystals = frameState.crystals || null;
       const rays = frameState.rays || [];
+      const interaction = frameState.interaction || {};
       const metrics = this.getSceneMetrics(frameState.sun);
       metrics.isAdvanced = isAdvanced;
 
@@ -1745,8 +1772,8 @@
 
       const court = this.drawSandstoneCourt(metrics, elapsedTime);
       this.drawSandstonePillars(metrics, court, elapsedTime, isAdvanced);
-      this.drawHeliostats(metrics, heliostats, elapsedTime);
-      this.drawCrystalAssembly(metrics, crystals, elapsedTime);
+      this.drawHeliostats(metrics, heliostats, elapsedTime, interaction);
+      this.drawCrystalAssembly(metrics, crystals, elapsedTime, interaction);
       this.drawCollectors(metrics, collectors, elapsedTime);
       this.drawLightRays(metrics, rays, elapsedTime);
       this.drawWindEffects(metrics, wind, elapsedTime);

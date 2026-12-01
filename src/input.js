@@ -25,6 +25,10 @@
         startX: 0,
         startAngle: 0,
       };
+      this.hoverState = {
+        heliostatId: null,
+        beam: false,
+      };
 
       this._onKeyDown = this.handleKeyDown.bind(this);
       this._onKeyUp = this.handleKeyUp.bind(this);
@@ -101,12 +105,14 @@
       }
 
       if (event.key === '1' || event.key === '2' || event.key === '3') {
+        if (event.repeat) return;
         this.callbacks.onSelectIndex?.(Number(event.key) - 1);
         return;
       }
 
       if (event.key === 'Tab') {
         event.preventDefault?.();
+        if (event.repeat) return;
         this.callbacks.onSelectNext?.();
         return;
       }
@@ -123,17 +129,20 @@
       }
 
       if (lowerKey === 'p' || event.key === 'Escape') {
+        if (event.repeat) return;
         this.callbacks.onTogglePause?.();
         return;
       }
 
       if (lowerKey === 'r') {
+        if (event.repeat) return;
         this.callbacks.onRestart?.();
         return;
       }
 
       if ((event.key === ' ' || event.key === 'Enter') && tagName !== 'BUTTON') {
         event.preventDefault?.();
+        if (event.repeat) return;
         this.callbacks.onStartOrContinue?.();
       }
     }
@@ -155,9 +164,7 @@
     }
 
     handleBlur() {
-      this.keysDown.clear();
-      this.resetDrag();
-      this.setCursor('default');
+      this.clearActiveInputs();
     }
 
     getRotationAxis() {
@@ -172,8 +179,44 @@
       return right - left;
     }
 
+    canInteract() {
+      return typeof this.callbacks.isInteractive === 'function'
+        ? Boolean(this.callbacks.isInteractive())
+        : true;
+    }
+
+    updateHover(point) {
+      if (!this.canInteract()) {
+        this.hoverState.heliostatId = null;
+        this.hoverState.beam = false;
+        this.setCursor('default');
+        return;
+      }
+
+      const hoveredMirror = this.callbacks.hitTest?.(point.x, point.y) || null;
+      const hoveredBeam = !hoveredMirror && Boolean(this.callbacks.beamHitTest?.(point.x, point.y));
+      this.hoverState.heliostatId = hoveredMirror ? hoveredMirror.id : null;
+      this.hoverState.beam = hoveredBeam;
+      this.setCursor(hoveredMirror || hoveredBeam ? 'grab' : 'default');
+    }
+
+    getInteractionState() {
+      return {
+        hoveredHeliostatId: this.hoverState.heliostatId,
+        hoveredBeam: this.hoverState.beam,
+        draggingType: this.dragState.active ? this.dragState.type : null,
+        draggingHeliostatId:
+          this.dragState.active && this.dragState.type === 'heliostat'
+            ? this.dragState.heliostatId
+            : null,
+        rotatingWithKeys: this.getRotationAxis() !== 0,
+        tiltingBeamWithKeys: this.getBeamTiltAxis() !== 0,
+      };
+    }
+
     handlePointerDown(event) {
       if (event.button !== undefined && event.button !== 0) return;
+      if (!this.canInteract()) return;
 
       const point = this.getCanvasPoint(event);
       const hit = this.callbacks.hitTest?.(point.x, point.y);
@@ -213,6 +256,11 @@
       const point = this.getCanvasPoint(event);
 
       if (this.dragState.active) {
+        if (!this.canInteract()) {
+          this.resetDrag();
+          this.setCursor('default');
+          return;
+        }
         if (
           this.dragState.pointerId !== null &&
           event.pointerId !== undefined &&
@@ -232,10 +280,7 @@
         return;
       }
 
-      const hovered =
-        Boolean(this.callbacks.hitTest?.(point.x, point.y)) ||
-        Boolean(this.callbacks.beamHitTest?.(point.x, point.y));
-      this.setCursor(hovered ? 'grab' : 'default');
+      this.updateHover(point);
     }
 
     handlePointerUp(event) {
@@ -261,10 +306,7 @@
 
       this.resetDrag();
       const point = this.getCanvasPoint(event);
-      const hovered =
-        Boolean(this.callbacks.hitTest?.(point.x, point.y)) ||
-        Boolean(this.callbacks.beamHitTest?.(point.x, point.y));
-      this.setCursor(hovered ? 'grab' : 'default');
+      this.updateHover(point);
     }
 
     setCursor(cursor) {
@@ -282,6 +324,14 @@
       this.dragState.startAngle = 0;
     }
 
+    clearActiveInputs() {
+      this.keysDown.clear();
+      this.resetDrag();
+      this.hoverState.heliostatId = null;
+      this.hoverState.beam = false;
+      this.setCursor('default');
+    }
+
     destroy() {
       if (this.initialized) {
         global.removeEventListener('keydown', this._onKeyDown);
@@ -294,9 +344,7 @@
         global.removeEventListener('pointercancel', this._onPointerUp);
       }
 
-      this.keysDown.clear();
-      this.resetDrag();
-      this.setCursor('default');
+      this.clearActiveInputs();
       this.callbacks = {};
       this.initialized = false;
     }
