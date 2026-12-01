@@ -55,11 +55,11 @@
       this.ctx.clearRect(0, 0, this.width, this.height);
     }
 
-    getSceneMetrics() {
+    getSceneMetrics(sunPos) {
       const { width, height } = this;
       const horizonY = height * 0.44;
-      const sunX = width * 0.74;
-      const sunY = height * 0.17;
+      const sunX = sunPos?.x ?? width * 0.74;
+      const sunY = sunPos?.y ?? height * 0.17;
       return { width, height, horizonY, sunX, sunY };
     }
 
@@ -878,6 +878,98 @@
       ctx.restore();
     }
 
+    drawLightRays(metrics, rays, elapsedTime) {
+      if (!Array.isArray(rays) || rays.length === 0) return;
+
+      const { ctx } = this;
+      const { width, height } = metrics;
+      const scale = Math.max(0.7, Math.min(1.35, Math.min(width / 960, height / 600)));
+
+      for (let i = 0; i < rays.length; i += 1) {
+        const ray = rays[i];
+        if (!ray || !ray.hit || !ray.endPoint) continue;
+
+        const intensity = Math.max(0.25, Math.min(1, 0.25 + 0.75 * ray.cosIncidence));
+        const { sunPos, origin, endPoint } = ray;
+
+        ctx.save();
+
+        // 1. Incoming sunlight ray from sun to the illuminated mirror face
+        const inGrad = ctx.createLinearGradient(sunPos.x, sunPos.y, origin.x, origin.y);
+        inGrad.addColorStop(0, 'rgba(255, 224, 130, 0.04)');
+        inGrad.addColorStop(0.6, `rgba(255, 228, 148, ${0.14 * intensity})`);
+        inGrad.addColorStop(1, `rgba(255, 240, 185, ${0.34 * intensity})`);
+
+        ctx.strokeStyle = inGrad;
+        ctx.lineWidth = 3.2 * scale;
+        ctx.beginPath();
+        ctx.moveTo(sunPos.x, sunPos.y);
+        ctx.lineTo(origin.x, origin.y);
+        ctx.stroke();
+
+        // 2. Reflected ray outer bloom
+        const outGrad = ctx.createLinearGradient(origin.x, origin.y, endPoint.x, endPoint.y);
+        outGrad.addColorStop(0, `rgba(255, 224, 120, ${0.34 * intensity})`);
+        outGrad.addColorStop(0.7, `rgba(255, 206, 84, ${0.18 * intensity})`);
+        outGrad.addColorStop(1, `rgba(255, 194, 66, ${0.06 * intensity})`);
+
+        ctx.strokeStyle = outGrad;
+        ctx.lineWidth = 11 * scale;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(endPoint.x, endPoint.y);
+        ctx.stroke();
+
+        // 3. Reflected ray mid beam
+        ctx.strokeStyle = `rgba(255, 236, 158, ${0.65 * intensity})`;
+        ctx.lineWidth = 4.2 * scale;
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(endPoint.x, endPoint.y);
+        ctx.stroke();
+
+        // 4. Reflected ray bright core
+        ctx.strokeStyle = `rgba(255, 253, 235, ${0.95 * intensity})`;
+        ctx.lineWidth = 1.6 * scale;
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(endPoint.x, endPoint.y);
+        ctx.stroke();
+
+        // 5. Directional photon stream showing ray travel direction
+        ctx.strokeStyle = `rgba(175, 248, 255, ${0.55 * intensity})`;
+        ctx.lineWidth = 1.8 * scale;
+        ctx.setLineDash([10 * scale, 22 * scale]);
+        ctx.lineDashOffset = -elapsedTime * 115 * scale;
+        ctx.beginPath();
+        ctx.moveTo(origin.x, origin.y);
+        ctx.lineTo(endPoint.x, endPoint.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 6. Reflection strike flare on mirror face
+        const flareRadius = 11 * scale;
+        const flare = ctx.createRadialGradient(
+          origin.x,
+          origin.y,
+          1,
+          origin.x,
+          origin.y,
+          flareRadius
+        );
+        flare.addColorStop(0, `rgba(255, 255, 240, ${0.95 * intensity})`);
+        flare.addColorStop(0.45, `rgba(255, 228, 132, ${0.55 * intensity})`);
+        flare.addColorStop(1, 'rgba(255, 228, 132, 0)');
+        ctx.fillStyle = flare;
+        ctx.beginPath();
+        ctx.arc(origin.x, origin.y, flareRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
     drawAtmosphericLighting(metrics) {
       const { ctx } = this;
       const { width, height, sunX, sunY } = metrics;
@@ -955,7 +1047,8 @@
       const elapsedTime = frameState.elapsedTime || 0;
       const state = frameState.state || 'menu';
       const heliostats = frameState.heliostats || [];
-      const metrics = this.getSceneMetrics();
+      const rays = frameState.rays || [];
+      const metrics = this.getSceneMetrics(frameState.sun);
 
       this.clear();
       this.drawDesertSky(metrics);
@@ -966,6 +1059,7 @@
       const court = this.drawSandstoneCourt(metrics, elapsedTime);
       this.drawSandstonePillars(metrics, court, elapsedTime);
       this.drawHeliostats(metrics, heliostats, elapsedTime);
+      this.drawLightRays(metrics, rays, elapsedTime);
       this.drawAtmosphericLighting(metrics);
       this.drawStateOverlay(metrics, state);
     }

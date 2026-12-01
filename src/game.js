@@ -38,6 +38,15 @@
       this.deltaTime = 0;
       this.frameCount = 0;
 
+      // Solar arc state: phase advances smoothly with delta time across the desert sky.
+      this.sun = {
+        phase: 0.52,
+        speed: 0.085,
+        xNorm: 0.74,
+        yNorm: 0.17,
+      };
+      this.updateSunPosition(0);
+
       this._resizeObserver = null;
       this._resizeRaf = null;
       this._onWindowResize = this.scheduleResize.bind(this);
@@ -70,6 +79,7 @@
         onRotateTo: (id, angle) => {
           if (this.state === GameState.PAUSED) return;
           this.heliostats.setAngle(id, angle);
+          this.updateReflections();
           this.updateMirrorReadout();
         },
       });
@@ -167,12 +177,41 @@
       this.elapsedTime += dt;
 
       if (this.state === GameState.PLAYING) {
+        this.updateSunPosition(dt);
         this.wind.update(dt);
         this.heliostats.update(dt, this.input);
         this.collectors.update(dt);
         this.crystals.update(dt);
+        this.updateReflections();
         this.updateMirrorReadout();
       }
+    }
+
+    updateSunPosition(dt) {
+      if (dt > 0) {
+        this.sun.phase += this.sun.speed * dt;
+      }
+      const sweep = 0.5 + 0.5 * Math.sin(this.sun.phase);
+      const arcLift = 4 * sweep * (1 - sweep);
+      this.sun.xNorm = 0.14 + 0.72 * sweep;
+      this.sun.yNorm = 0.25 - 0.13 * arcLift;
+    }
+
+    getSunScreenPosition() {
+      const width = this.renderer.width || 1;
+      const height = this.renderer.height || 1;
+      return {
+        x: this.sun.xNorm * width,
+        y: this.sun.yNorm * height,
+      };
+    }
+
+    updateReflections() {
+      this.heliostats.computeReflections(
+        this.getSunScreenPosition(),
+        this.renderer.width,
+        this.renderer.height
+      );
     }
 
     updateMirrorReadout() {
@@ -194,7 +233,9 @@
         elapsedTime: this.elapsedTime,
         deltaTime: this.deltaTime,
         frameCount: this.frameCount,
+        sun: this.getSunScreenPosition(),
         heliostats: this.heliostats.getAll(),
+        rays: this.heliostats.getRays(),
       });
     }
 
@@ -237,6 +278,7 @@
 
     handleResize() {
       const size = this.renderer.resize();
+      this.updateReflections();
       if (!this.running) {
         this.render();
       }
