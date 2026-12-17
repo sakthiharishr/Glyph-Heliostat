@@ -136,12 +136,12 @@ function update(dt){
   // wind gusts shove mirrors
   if(c.gust&&G.t>=G.nextGust){
     const n=Math.random()<c.double?2:1,pool=G.mirrors.map((m,i)=>i);
-    for(let k=0;k<n&&pool.length;k++){const i=pool.splice(Math.floor(Math.random()*pool.length),1)[0];G.gusts.push({i,at:G.t+1.4})}
+    for(let k=0;k<n&&pool.length;k++){const i=pool.splice(Math.floor(Math.random()*pool.length),1)[0];G.gusts.push({i,at:G.t+1.4,dir:Math.random()<.5?-1:1})}
     G.nextGust=G.t+rnd(c.gust[0],c.gust[1]);
   }
   G.gusts=G.gusts.filter(g=>{if(G.t<g.at)return true;const m=G.mirrors[g.i];
     if(G.ward>0){float(m.px,m.py-40,'WARDED','#9fe3ff');return false}
-    m.a=clampAim(m.a+(Math.random()<.5?-1:1)*rad(rnd(18,28)));m.shake=.5;G.shake=.25;beep(140);float(m.px,m.py-40,'GUST!','#ffb070');return false});
+    m.a=clampAim(m.a+g.dir*rad(rnd(18,28)));m.shake=.5;G.shake=.25;beep(140);float(m.px,m.py-40,'GUST!','#ffb070');return false});
   // clouds cover the sun
   if(c.cloud&&!G.cloud&&G.t>=G.nextCloud){G.cloud={at:G.t+1.5,warded:false,wardedAt:0}}
   if(G.cloud&&!G.cloud.warded&&G.t>=G.cloud.at&&G.ward>0){G.cloud.warded=true;G.cloud.wardedAt=G.t;float(W/2,90,'Ward scattered the cloud','#9fe3ff')}
@@ -301,7 +301,7 @@ function drawWorld(){
   G.sparks.forEach(p=>{ctx.globalAlpha=clamp(1-p.t/p.life,0,1);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()});ctx.globalAlpha=1;
   G.ripples.forEach(r=>{const k=r.t/.35;ctx.strokeStyle=`rgba(255,230,150,${1-k})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(r.x,r.y,8+26*k,0,7);ctx.stroke()});
   if(G.ward>0){ctx.strokeStyle=`rgba(160,230,255,${.5*Math.min(1,G.ward)})`;ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(640,H,700,620,0,Math.PI,0);ctx.stroke()}
-  G.gusts.forEach(g=>{const m=G.mirrors[g.i];title(G.ward>0?'GUST (warded)':'GUST!',m.px,m.py-70,G.ward>0?'#9fe3ff':'#ffb070',22);label('➜',m.px,m.py-48,'#ffb070',26,'center',700)});
+  G.gusts.forEach(g=>{const m=G.mirrors[g.i];title(G.ward>0?'GUST (warded)':'GUST!',m.px,m.py-70,G.ward>0?'#9fe3ff':'#ffb070',22);label(g.dir<0?'←':'→',m.px,m.py-48,G.ward>0?'#9fe3ff':'#ffb070',26,'center',700)});
   if(S==='PLAY'&&!paused&&hoverPos&&hoverMirror<0&&hoverPos[1]>56){const[hx,hy]=hoverPos;ctx.strokeStyle='rgba(255,232,160,.45)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(hx,hy,11,0,7);ctx.moveTo(hx-16,hy);ctx.lineTo(hx-6,hy);ctx.moveTo(hx+6,hy);ctx.lineTo(hx+16,hy);ctx.moveTo(hx,hy-16);ctx.lineTo(hx,hy-6);ctx.moveTo(hx,hy+6);ctx.lineTo(hx,hy+16);ctx.stroke()}
 }
 
