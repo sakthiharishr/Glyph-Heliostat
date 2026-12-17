@@ -85,7 +85,7 @@ syncButtons();
 
 function loadLevel(i){
   lvl=i;const c=LEVELS[i];
-  G={c,t:0,anim:0,hold:0,ended:false,fx:[],shake:0,tools:{...c.tools},ward:0,
+  G={c,t:0,anim:0,hold:0,ended:false,fx:[],sparks:[],shake:0,tools:{...c.tools},ward:0,
      mirrors:c.mirrors.map(([x,y],k)=>({x,y,px:x,py:y-78,a:rad(-90+(k-(c.mirrors.length-1)/2)*25),lock:null,shake:0,beam:null})),
      glyphs:c.glyphs.map(([x,y,sx,sp,ph],k)=>({x0:x,y0:y,x,y,sx,sp,ph,charge:0,awake:false,lit:0,sym:k%5})),
      gusts:[],nextGust:c.gust?c.gust[0]:Infinity,cloud:null,nextCloud:c.cloud?c.cloud[0]:Infinity,ending:false};
@@ -146,11 +146,11 @@ function update(dt){
   const dark=sunBlocked();G.glyphs.forEach(g=>g.lit=0);
   G.mirrors.forEach(m=>{m.shake=Math.max(0,m.shake-dt);
     if(m.lock){m.lock.t-=dt;if(m.lock.t<=0||m.lock.g.awake)m.lock=null;else aimAt(m,m.lock.g.x,m.lock.g.y)}
-    const b=beam(m);m.beam=b;if(!dark&&b.g)b.g.lit++});
+    const b=beam(m);m.beam=b;if(!dark&&b.g){b.g.lit++;if(Math.random()<.45)G.sparks.push({x:b.x,y:b.y,vx:rnd(-55,55),vy:rnd(-70,15),t:0,life:rnd(.25,.45),r:rnd(1.5,3),col:'#ffe89a'})}});
   G.glyphs.forEach(g=>{if(g.awake)return;
     if(g.lit)g.charge+=RATE*g.lit*dt;else g.charge=Math.max(0,g.charge-c.drain*dt);
     if(g.charge>=100){g.charge=100;g.awake=true;float(g.x,g.y-56,'AWAKE!','#ffe08a');chime([784,988]);G.shake=.15}});
-  G.fx=G.fx.filter(f=>(f.t+=dt)<1.4);G.shake=Math.max(0,G.shake-dt);
+  G.fx=G.fx.filter(f=>(f.t+=dt)<1.4);G.sparks=G.sparks.filter(p=>{p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;return p.t<p.life});G.shake=Math.max(0,G.shake-dt);
   if(G.glyphs.every(g=>g.awake)){G.hold+=dt;if(G.hold>.6)end(true)}
   else if(G.t>=c.day)end(false,lvl===4?'The eclipse swallowed the sun before every glyph woke.':'The sun set before every glyph woke.');
 }
@@ -285,6 +285,7 @@ function drawSand(){
 }
 function drawWorld(){
   drawSky();drawFloor();G.glyphs.forEach(drawGlyph);drawBeams();G.mirrors.forEach(drawMirror);drawSand();
+  G.sparks.forEach(p=>{ctx.globalAlpha=clamp(1-p.t/p.life,0,1);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()});ctx.globalAlpha=1;
   if(G.ward>0){ctx.strokeStyle=`rgba(160,230,255,${.5*Math.min(1,G.ward)})`;ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(640,H,700,620,0,Math.PI,0);ctx.stroke()}
   G.gusts.forEach(g=>{const m=G.mirrors[g.i];title(G.ward>0?'GUST (warded)':'GUST!',m.px,m.py-70,G.ward>0?'#9fe3ff':'#ffb070',22);label('➜',m.px,m.py-48,'#ffb070',26,'center',700)});
   if(S==='PLAY'&&!paused&&hoverPos&&hoverMirror<0&&hoverPos[1]>56){const[hx,hy]=hoverPos;ctx.strokeStyle='rgba(255,232,160,.45)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(hx,hy,11,0,7);ctx.moveTo(hx-16,hy);ctx.lineTo(hx-6,hy);ctx.moveTo(hx+6,hy);ctx.lineTo(hx+16,hy);ctx.moveTo(hx,hy-16);ctx.lineTo(hx,hy-6);ctx.moveTo(hx,hy+6);ctx.lineTo(hx,hy+16);ctx.stroke()}
