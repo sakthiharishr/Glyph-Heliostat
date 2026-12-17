@@ -336,6 +336,7 @@ function drawHUD(){
   G.glyphs.forEach(g=>{if(!g.awake)label(`${Math.floor(g.charge)}%`,g.x,g.y+GR+34,'#fff2da',17,'center',700)});
   if(lvl===0&&G.t<20&&!G.glyphs.some(g=>g.charge>0)){ctx.fillStyle='rgba(30,18,8,.72)';roundRect(W/2-330,70,660,42,10);ctx.fill();label('Click a mirror, then click on a glyph to send the light there.',W/2,98,'#fff2da',20)}
   if(lvl===2&&G.t<6){ctx.fillStyle='rgba(30,18,8,.72)';roundRect(W/2-330,70,660,42,10);ctx.fill();label('Glyphs in the dark slowly lose their charge now.',W/2,98,'#fff2da',20)}
+  if(sunBlocked()){const msg=G.tools.ward>0?'Cloud blocking the sun — press E for Sky Ward':'Cloud blocking the sun…';ctx.fillStyle='rgba(30,18,8,.78)';roundRect(W/2-280,70,560,40,10);ctx.fill();label(msg,W/2,96,'#ffd773',19,'center',600)}
   G.fx.forEach(f=>{ctx.globalAlpha=clamp(1.4-f.t,0,1);title(f.text,f.x,f.y-f.t*30,f.col,24);ctx.globalAlpha=1});
 }
 function overlay(head,lines,cta,starsN){
