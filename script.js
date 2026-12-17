@@ -86,10 +86,10 @@ syncButtons();
 function loadLevel(i){
   lvl=i;const c=LEVELS[i];
   G={c,t:0,anim:0,hold:0,ended:false,fx:[],shake:0,tools:{...c.tools},ward:0,
-     mirrors:c.mirrors.map(([x,y],k)=>({x,y,px:x,py:y-78,a:rad(-90+(k-(c.mirrors.length-1)/2)*25),lock:null,shake:0})),
+     mirrors:c.mirrors.map(([x,y],k)=>({x,y,px:x,py:y-78,a:rad(-90+(k-(c.mirrors.length-1)/2)*25),lock:null,shake:0,beam:null})),
      glyphs:c.glyphs.map(([x,y,sx,sp,ph],k)=>({x0:x,y0:y,x,y,sx,sp,ph,charge:0,awake:false,lit:0,sym:k%5})),
      gusts:[],nextGust:c.gust?c.gust[0]:Infinity,cloud:null,nextCloud:c.cloud?c.cloud[0]:Infinity,ending:false};
-  sel=0;paused=false;endDrag();posGlyphs();
+  sel=0;paused=false;endDrag();posGlyphs();G.mirrors.forEach(m=>{m.beam=beam(m)});
 }
 function startLevel(i,withStory){loadLevel(i);if(withStory){story={lines:STORY[i],idx:0,ch:0,after:'play'};S='STORY'}else S='PLAY';syncButtons()}
 function startEnding(){G.ending=true;G.glyphs.forEach(g=>{g.charge=100;g.awake=true});G.endT=null;story={lines:ENDING,idx:0,ch:0,after:'menu'};S='STORY';syncButtons()}
@@ -98,7 +98,7 @@ function startEnding(){G.ending=true;G.glyphs.forEach(g=>{g.charge=100;g.awake=t
 function sunPos(){const p=clamp(G.t/G.c.day,0,1);return[120+1040*p,340-250*Math.sin(Math.PI*p)]}
 function posGlyphs(){G.glyphs.forEach(g=>{g.x=g.x0+g.sx*Math.sin(G.t*g.sp+g.ph);g.y=g.y0+10*Math.sin(G.t*g.sp*1.3+g.ph)})}
 const clampAim=a=>clamp(a,rad(-172),rad(-8));
-function aimAt(m,x,y){m.a=clampAim(Math.atan2(y-m.py,x-m.px))}
+function aimAt(m,x,y){m.a=clampAim(Math.atan2(y-m.py,x-m.px));m.beam=beam(m)}
 function sunBlocked(){return G.cloud&&G.t>=G.cloud.at&&G.t<G.cloud.at+2.6}
 function beam(m){ // returns end point and glyph hit
   const dx=Math.cos(m.a),dy=Math.sin(m.a);let best=null,bt=1e9;
@@ -146,7 +146,7 @@ function update(dt){
   const dark=sunBlocked();G.glyphs.forEach(g=>g.lit=0);
   G.mirrors.forEach(m=>{m.shake=Math.max(0,m.shake-dt);
     if(m.lock){m.lock.t-=dt;if(m.lock.t<=0||m.lock.g.awake)m.lock=null;else aimAt(m,m.lock.g.x,m.lock.g.y)}
-    if(!dark){const b=beam(m);if(b.g)b.g.lit++}});
+    const b=beam(m);m.beam=b;if(!dark&&b.g)b.g.lit++});
   G.glyphs.forEach(g=>{if(g.awake)return;
     if(g.lit)g.charge+=RATE*g.lit*dt;else g.charge=Math.max(0,g.charge-c.drain*dt);
     if(g.charge>=100){g.charge=100;g.awake=true;float(g.x,g.y-56,'AWAKE!','#ffe08a');chime([784,988]);G.shake=.15}});
@@ -256,7 +256,7 @@ function drawBeams(){
     G.glyphs.forEach(g=>{glowLine(g.x,g.y,640,HORIZON-48,'255,225,140')});return}
   if(sunBlocked()||S==='STORY')return;const[sx,sy]=sunPos();
   G.mirrors.forEach(m=>{ctx.strokeStyle='rgba(255,240,190,.28)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(m.px,m.py);ctx.stroke();
-    const b=beam(m);glowLine(m.px,m.py,b.x,b.y,b.g?'255,225,120':'255,240,200');
+    const b=m.beam||beam(m);glowLine(m.px,m.py,b.x,b.y,b.g?'255,225,120':'255,240,200');
     if(b.g){ctx.fillStyle='rgba(255,250,220,.9)';ctx.beginPath();ctx.arc(b.x,b.y,6,0,7);ctx.fill()}});
 }
 function glowLine(x1,y1,x2,y2,rgb){ctx.lineCap='round';ctx.strokeStyle=`rgba(${rgb},.25)`;ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
