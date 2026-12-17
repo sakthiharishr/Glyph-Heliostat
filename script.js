@@ -278,7 +278,9 @@ function drawMirror(m,i){
   let nx=ix-ox,ny=iy-oy;const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;const tx=-ny,ty=nx;
   ctx.strokeStyle='#5a3a1e';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,y-66);ctx.lineTo(m.px+sh,m.py);ctx.stroke();
   ctx.strokeStyle='#3a2414';ctx.lineWidth=12;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(m.px+sh-tx*36,m.py-ty*36);ctx.lineTo(m.px+sh+tx*36,m.py+ty*36);ctx.stroke();
-  ctx.strokeStyle='#e8f4ff';ctx.lineWidth=6;ctx.stroke();ctx.lineCap='butt';
+  ctx.strokeStyle='#e8f4ff';ctx.lineWidth=6;ctx.stroke();
+  if(!sunBlocked()&&S!=='STORY'){ctx.strokeStyle='rgba(255,244,190,.85)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(m.px+sh-tx*20,m.py-ty*20);ctx.lineTo(m.px+sh+tx*10,m.py+ty*10);ctx.stroke()}
+  ctx.lineCap='butt';
   if(S==='PLAY'&&i===sel){ctx.strokeStyle='#ffe08a';ctx.setLineDash([6,5]);ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.px,m.py,50,0,7);ctx.stroke();ctx.setLineDash([])}
   else if(S==='PLAY'&&i===hoverMirror){ctx.strokeStyle='rgba(255,230,180,.55)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.px,m.py,48,0,7);ctx.stroke()}
   if(m.lock){ctx.strokeStyle='rgba(255,224,138,.35)';ctx.setLineDash([4,6]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(m.px,m.py);ctx.lineTo(m.lock.g.x,m.lock.g.y);ctx.stroke();ctx.setLineDash([]);
