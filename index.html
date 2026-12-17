@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glyph Heliostat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Barlow:ital,wght@0,400;0,600;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <h1>Glyph Heliostat</h1>
+  <p>Catch the sun in your mirrors. Wake the glyph stones before the eclipse.</p>
+</header>
+<section class="case">
+  <div class="frame">
+    <canvas id="cv" width="1280" height="720" tabindex="0" aria-label="Glyph Heliostat game. Press Enter to start."></canvas>
+    <div class="bar">
+      <button id="bStart">Start / continue (Enter)</button>
+      <button id="bRestart" class="alt">Restart (R)</button>
+      <button id="bPause" class="alt">Pause (Esc)</button>
+      <button id="bLevels" class="alt">Chapters (L)</button>
+      <button id="bSkip" class="alt">Skip cutscene (S)</button>
+    </div>
+  </div>
+</section>
+
+<section class="help">
+  <div>
+    <h2>The story</h2>
+    <p>For a hundred years, the Heart Crystal of the Sun Temple of Kesh has filled the oasis well. Now it's going dark, and an eclipse is coming. Apprentice Tara has a single day to wake the glyph stones with sunlight, while her grandfather Sefu, the old keeper, guides her.</p>
+  </div>
+  <div>
+    <h2>How to play</h2>
+    <p><b>Click a mirror, then click where the light should go.</b> You can also drag from the mirror. The mirror bends the sunlight for you.</p>
+    <p>Keep a beam on a glyph until its ring fills and it <b>wakes up</b>. Wake every glyph before the sun sets.</p>
+  </div>
+  <div>
+    <h2>Controls</h2>
+    <ul>
+      <li>Mouse: click or drag. Keyboard: <kbd>1</kbd>–<kbd>3</kbd> pick a mirror, <kbd>←</kbd> <kbd>→</kbd> turn its beam.</li>
+      <li><kbd>Q</kbd> <b>Sun-Lock</b>: the chosen mirror follows a glyph by itself for 8 seconds.</li>
+      <li><kbd>E</kbd> <b>Sky Ward</b>: blocks wind and clouds for 8 seconds.</li>
+      <li><kbd>Enter</kbd> continues, <kbd>S</kbd> skips a cutscene, <kbd>R</kbd> restarts, <kbd>Esc</kbd> pauses, <kbd>L</kbd> opens chapters.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Chapters</h2>
+    <p>Dawn to dusk, each chapter adds one new idea: moving glyphs, then hungry glyphs that fade in the dark, then sand gusts that shove mirrors, and finally clouds and the eclipse. Beat par time for ★★★.</p>
+  </div>
+</section>
+
+<script src="script.js"></script>
+</body>
+</html>
