@@ -74,7 +74,9 @@ const bMute=document.getElementById('bMute');
 function syncMute(){if(!bMute)return;bMute.textContent=muted?'Sound: Off (M)':'Sound: On (M)';bMute.setAttribute('aria-pressed',muted?'true':'false')}
 function toggleMute(){muted=!muted;try{localStorage.setItem('gh-muted',muted?'1':'0')}catch(e){}syncMute()}
 syncMute();
-const bStart=document.getElementById('bStart'),bRestart=document.getElementById('bRestart'),bPause=document.getElementById('bPause'),bLevels=document.getElementById('bLevels'),bSkip=document.getElementById('bSkip'),liveStatus=document.getElementById('liveStatus');
+const bStart=document.getElementById('bStart'),bRestart=document.getElementById('bRestart'),bPause=document.getElementById('bPause'),bLevels=document.getElementById('bLevels'),bSkip=document.getElementById('bSkip'),bReset=document.getElementById('bReset'),liveStatus=document.getElementById('liveStatus');
+let resetArmed=false,resetTimer=null;
+function syncReset(){if(!bReset)return;bReset.textContent=resetArmed?'Confirm reset?':'Reset progress';bReset.disabled=!(prog.stars.some(Boolean)||prog.score.some(Boolean))}
 function announce(msg){if(liveStatus)liveStatus.textContent=msg}
 function syncButtons(){
   if(bStart)bStart.textContent=S==='MENU'?'Start chapter (Enter)':S==='STORY'?'Continue (Enter)':S==='RESULT'?'Next chapter (Enter)':S==='LOSE'?'Retry (Enter)':'Continue (Enter)';
@@ -82,6 +84,7 @@ function syncButtons(){
   if(bPause){bPause.disabled=(S!=='PLAY');bPause.textContent=paused?'Resume (Esc)':'Pause (Esc)'}
   if(bLevels)bLevels.disabled=(S==='MENU');
   if(bSkip)bSkip.disabled=(S!=='STORY');
+  syncReset();
 }
 let S='MENU',lvl=0,G=null,paused=false,sel=0,btns=[],menuSel=0,story=null,drag=false,dragId=null,hoverPos=null,hoverMirror=-1;
 function endDrag(){drag=false;if(dragId!==null){try{if(cv.hasPointerCapture(dragId))cv.releasePointerCapture(dragId)}catch(e){}dragId=null}}
@@ -471,6 +474,12 @@ bPause.onclick=()=>{pause();cv.focus()};
 bLevels.onclick=()=>{if(S!=='MENU')toMenu();cv.focus()};
 bSkip.onclick=()=>{skip();cv.focus()};
 if(bMute)bMute.onclick=()=>{toggleMute();cv.focus()};
+if(bReset)bReset.onclick=()=>{
+  if(!resetArmed){resetArmed=true;syncReset();clearTimeout(resetTimer);resetTimer=setTimeout(()=>{resetArmed=false;syncReset()},3500);return}
+  clearTimeout(resetTimer);resetArmed=false;prog={stars:[],score:[]};try{localStorage.removeItem('gh-prog')}catch(e){}
+  if(S!=='MENU'){toMenu()}else{menuSel=0;syncButtons()}
+  announce('Saved progress cleared');cv.focus();
+};
 
 /* ---------- audio ---------- */
 let AC=null;
