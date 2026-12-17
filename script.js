@@ -254,7 +254,9 @@ function drawGlyph(g){
   ctx.fillStyle=g.awake?'#ffeab0':'#8d6a48';ctx.beginPath();ctx.arc(x,y,GR-6,0,7);ctx.fill();
   ctx.strokeStyle=g.awake?'#8a4a10':(g.lit?'#ffe08a':'#4a3220');ctx.lineWidth=3;SYM[g.sym](x,y);
   ctx.strokeStyle='rgba(30,18,8,.55)';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,y,GR+9,0,7);ctx.stroke();
-  if(p>0){ctx.strokeStyle=g.awake?'#fff1b8':'#ffcf5a';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,y,GR+9,-Math.PI/2,-Math.PI/2+p*6.283);ctx.stroke()}
+  const draining=G.c.drain>0&&!g.awake&&!g.lit&&g.charge>0;
+  if(p>0){ctx.strokeStyle=g.awake?'#fff1b8':(draining?'#ff8c5a':'#ffcf5a');ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,y,GR+9,-Math.PI/2,-Math.PI/2+p*6.283);ctx.stroke()}
+  if(draining){const pulse=.45+.4*Math.sin(G.anim*8);ctx.strokeStyle=`rgba(255,120,80,${pulse})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,GR+15,0,7);ctx.stroke()}
   if(g.awake)for(let k=0;k<8;k++){const a=k*Math.PI/4+G.anim*.6;ctx.strokeStyle='rgba(255,230,150,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+Math.cos(a)*(GR+16),y+Math.sin(a)*(GR+16));ctx.lineTo(x+Math.cos(a)*(GR+26),y+Math.sin(a)*(GR+26));ctx.stroke()}
 }
 function drawBeams(){
