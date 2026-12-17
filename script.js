@@ -191,11 +191,13 @@ const title=(s,x,y,c,sz,al='center')=>label(s,x,y,c,sz,al,700,'Cinzel');
 function wrap(s,x,y,maxW,lh,c,sz,style=''){ctx.font=`${style} 500 ${sz}px Barlow,sans-serif`;ctx.fillStyle=c;ctx.textAlign='left';
   let line='',yy=y;for(const wd of s.split(' ')){const t=line?line+' '+wd:wd;if(ctx.measureText(t).width>maxW&&line){ctx.fillText(line,x,yy);line=wd;yy+=lh}else line=t}ctx.fillText(line,x,yy)}
 const dunes=[[0,HORIZON-30],[160,HORIZON-70],[330,HORIZON-40],[520,HORIZON-85],[700,HORIZON-50],[900,HORIZON-95],[1100,HORIZON-45],[1280,HORIZON-75]];
+const STARS=Array.from({length:28},(_,k)=>[(k*173+41)%W,18+(k*67)%(HORIZON-170),k%3===0?1.8:1.1,k*.9]);
 
 /* ---------- scene ---------- */
 function drawSky(){
   const dawn=G.ending&&story&&story.idx>=2,s=dawn?['#2c4a7a','#e08a6a','#f8d49a']:G.c.sky;
   const g=ctx.createLinearGradient(0,0,0,HORIZON);g.addColorStop(0,s[0]);g.addColorStop(.6,s[1]);g.addColorStop(1,s[2]);ctx.fillStyle=g;ctx.fillRect(0,0,W,HORIZON);
+  if((lvl===0||lvl===4)&&!dawn){const base=lvl===4?.55:.28;STARS.forEach(([sx0,sy0,r,ph])=>{const tw=reducedMotion?1:.65+.35*Math.sin(G.anim*2.4+ph);ctx.fillStyle=`rgba(255,244,214,${base*tw})`;ctx.beginPath();ctx.arc(sx0,sy0,r,0,7);ctx.fill()})}
   // sun
   const[sx,sy]=G.ending?[640,150]:sunPos(),dark=!G.ending&&sunBlocked();
   const hg=ctx.createRadialGradient(sx,sy,10,sx,sy,170);hg.addColorStop(0,dark?'rgba(255,230,160,.15)':'rgba(255,236,170,.7)');hg.addColorStop(1,'rgba(255,220,150,0)');
