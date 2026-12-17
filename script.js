@@ -86,7 +86,7 @@ function syncButtons(){
   if(bSkip)bSkip.disabled=(S!=='STORY');
   syncReset();
 }
-let S='MENU',lvl=0,G=null,paused=false,sel=0,btns=[],menuSel=0,story=null,drag=false,dragId=null,hoverPos=null,hoverMirror=-1;
+let S='MENU',lvl=0,G=null,paused=false,sel=0,btns=[],menuSel=0,story=null,drag=false,dragId=null,hoverPos=null,hoverMirror=-1,hoverCard=-1;
 function endDrag(){drag=false;if(dragId!==null){try{if(cv.hasPointerCapture(dragId))cv.releasePointerCapture(dragId)}catch(e){}dragId=null}}
 syncButtons();
 
@@ -379,8 +379,8 @@ function drawMenu(){
   title('Glyph Heliostat',W/2,128,'#ffe6b8',66);
   label('One day. One temple. Wake the glyph stones before the eclipse.',W/2,182,'#fff2da',25,'center',500);
   const total=prog.stars.reduce((a,b)=>a+(b||0),0);label(`Pick a chapter  ·  ★ ${total}/15`,W/2,268,'#ffd773',27,'center',700);
-  cards().forEach(({x,y,w,h,i})=>{const L=LEVELS[i],on=i===menuSel,open=unlocked(i),st=prog.stars[i]||0;
-    ctx.fillStyle=on?'#3a2a1a':'rgba(36,26,17,.92)';roundRect(x,y,w,h,12);ctx.fill();ctx.strokeStyle=on?L.col:'#4a3a2a';ctx.lineWidth=on?3:1.5;ctx.stroke();
+  cards().forEach(({x,y,w,h,i})=>{const L=LEVELS[i],on=i===menuSel,hov=i===hoverCard&&!on,open=unlocked(i),st=prog.stars[i]||0;
+    ctx.fillStyle=on?'#3a2a1a':(hov?'rgba(58,42,26,.94)':'rgba(36,26,17,.92)');roundRect(x,y,w,h,12);ctx.fill();ctx.strokeStyle=on?L.col:(hov?'#bba78c':'#4a3a2a');ctx.lineWidth=on?3:(hov?2:1.5);ctx.stroke();
     ctx.fillStyle=open?L.col:'#4a3a2a';roundRect(x,y,w,8,4);ctx.fill();
     label(`${i+1}`,x+18,y+44,'#bba78c',22,'left',700);title(L.key,x+w/2,y+66,open?L.col:'#6d5a44',30);
     label(L.ch.split('· ')[1],x+w/2,y+96,open?'#fff2da':'#6d5a44',19);
@@ -429,8 +429,8 @@ cv.addEventListener('pointerdown',e=>{audioOn();cv.focus();const[x,y]=pos(e);
   if(mi>=0){sel=mi;beep(600)}else{aimSelected(x,y);G.ripples.push({x,y,t:0})}
   drag=true;dragId=e.pointerId;try{cv.setPointerCapture(e.pointerId)}catch(err){}});
 function updateCursor(x,y){
-  hoverMirror=-1;
-  if(S==='MENU'){const c=cards().find(c=>x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h);cv.style.cursor=c?(unlocked(c.i)?'pointer':'not-allowed'):'default';return}
+  hoverMirror=-1;hoverCard=-1;
+  if(S==='MENU'){const c=cards().find(c=>x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h);if(c)hoverCard=c.i;cv.style.cursor=c?(unlocked(c.i)?'pointer':'not-allowed'):'default';return}
   if(S==='STORY'||S==='RESULT'||S==='LOSE'){cv.style.cursor='pointer';return}
   if(S!=='PLAY'||paused){cv.style.cursor='default';return}
   if(btns.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)){cv.style.cursor='pointer';return}
@@ -438,7 +438,7 @@ function updateCursor(x,y){
   cv.style.cursor=hoverMirror>=0?'pointer':'crosshair';
 }
 cv.addEventListener('pointermove',e=>{const[x,y]=pos(e);hoverPos=[x,y];updateCursor(x,y);if(!drag||S!=='PLAY'||paused)return;const m=G.mirrors[sel];if(Math.hypot(x-m.px,y-m.py)>60)aimSelected(x,y)});
-cv.addEventListener('pointerleave',()=>{hoverPos=null;hoverMirror=-1;cv.style.cursor='default'});
+cv.addEventListener('pointerleave',()=>{hoverPos=null;hoverMirror=-1;hoverCard=-1;cv.style.cursor='default'});
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 window.addEventListener('blur',endDrag);
 function enter(){audioOn();
