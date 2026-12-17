@@ -99,7 +99,7 @@ function sunPos(){const p=clamp(G.t/G.c.day,0,1);return[120+1040*p,340-250*Math.
 function posGlyphs(){G.glyphs.forEach(g=>{g.x=g.x0+g.sx*Math.sin(G.t*g.sp+g.ph);g.y=g.y0+10*Math.sin(G.t*g.sp*1.3+g.ph)})}
 const clampAim=a=>clamp(a,rad(-172),rad(-8));
 function aimAt(m,x,y){m.a=clampAim(Math.atan2(y-m.py,x-m.px));m.beam=beam(m)}
-function sunBlocked(){return G.cloud&&G.t>=G.cloud.at&&G.t<G.cloud.at+2.6}
+function sunBlocked(){return G.cloud&&!G.cloud.warded&&G.t>=G.cloud.at&&G.t<G.cloud.at+2.6}
 function beam(m){ // returns end point and glyph hit
   const dx=Math.cos(m.a),dy=Math.sin(m.a);let best=null,bt=1e9;
   for(const g of G.glyphs){if(g.awake)continue;const ox=g.x-m.px,oy=g.y-m.py,t=ox*dx+oy*dy;if(t<=0)continue;const d=Math.abs(ox*dy-oy*dx);if(d<GR&&t<bt){bt=t;best=g}}
@@ -139,9 +139,9 @@ function update(dt){
     if(G.ward>0){float(m.px,m.py-40,'WARDED','#9fe3ff');return false}
     m.a=clampAim(m.a+(Math.random()<.5?-1:1)*rad(rnd(18,28)));m.shake=.5;G.shake=.25;beep(140);float(m.px,m.py-40,'GUST!','#ffb070');return false});
   // clouds cover the sun
-  if(c.cloud&&!G.cloud&&G.t>=G.nextCloud){G.cloud={at:G.t+1.5}}
-  if(G.cloud&&G.t>=G.cloud.at&&G.ward>0&&!G.cloud.warded){G.cloud.warded=true;G.cloud.at=-99;float(W/2,90,'Ward scattered the cloud','#9fe3ff')}
-  if(G.cloud&&G.t>G.cloud.at+2.6){G.cloud=null;G.nextCloud=G.t+rnd(c.cloud[0],c.cloud[1])}
+  if(c.cloud&&!G.cloud&&G.t>=G.nextCloud){G.cloud={at:G.t+1.5,warded:false,wardedAt:0}}
+  if(G.cloud&&!G.cloud.warded&&G.t>=G.cloud.at&&G.ward>0){G.cloud.warded=true;G.cloud.wardedAt=G.t;float(W/2,90,'Ward scattered the cloud','#9fe3ff')}
+  if(G.cloud&&(G.cloud.warded?G.t>G.cloud.wardedAt+.6:G.t>G.cloud.at+2.6)){G.cloud=null;G.nextCloud=G.t+rnd(c.cloud[0],c.cloud[1])}
   // mirrors and beams
   const dark=sunBlocked();G.glyphs.forEach(g=>g.lit=0);
   G.mirrors.forEach(m=>{m.shake=Math.max(0,m.shake-dt);
@@ -196,8 +196,9 @@ function drawSky(){
   ctx.fillStyle=dark?'#bba27a':'#fff4c8';ctx.beginPath();ctx.arc(sx,sy,38,0,7);ctx.fill();
   if(lvl===4&&!G.ending){const p=clamp(G.t/G.c.day,0,1);ctx.fillStyle='#1a1226';ctx.beginPath();ctx.arc(sx-80+80*p,sy+6-6*p,37,0,7);ctx.fill()}
   // cloud
-  if(G.cloud&&!G.ending){const inC=G.t>=G.cloud.at&&G.t<G.cloud.at+2.6,warn=G.t<G.cloud.at;const cx=inC?sx:sx-220+220*clamp(1-(G.cloud.at-G.t)/1.5,0,1);
-    ctx.fillStyle=`rgba(70,55,60,${inC?.85:.55})`;[[0,0,60],[-50,12,42],[50,12,46],[-20,-24,40],[28,-20,38]].forEach(([dx,dy,r])=>{ctx.beginPath();ctx.arc(cx+dx,sy+dy,r,0,7);ctx.fill()});
+  if(G.cloud&&!G.ending){const w=G.cloud.warded,wp=w?clamp((G.t-G.cloud.wardedAt)/.6,0,1):0,inC=!w&&G.t>=G.cloud.at&&G.t<G.cloud.at+2.6,warn=!w&&G.t<G.cloud.at;
+    const cx=(inC||w)?sx:sx-220+220*clamp(1-(G.cloud.at-G.t)/1.5,0,1),cy=sy-wp*45,alpha=w?.65*(1-wp):(inC?.85:.55);
+    ctx.fillStyle=`rgba(70,55,60,${alpha})`;[[0,0,60],[-50,12,42],[50,12,46],[-20,-24,40],[28,-20,38]].forEach(([dx,dy,r])=>{ctx.beginPath();ctx.arc(cx+dx*(1+wp*.7),cy+dy*(1+wp*.4),r*(1-wp*.35),0,7);ctx.fill()});
     if(warn)title('CLOUD!',sx,sy-70,'#ffe08a',24)}
   // dunes and temple
   ctx.fillStyle='rgba(150,96,60,.55)';ctx.beginPath();ctx.moveTo(0,HORIZON);dunes.forEach(([x,y],i)=>i?ctx.quadraticCurveTo((dunes[i-1][0]+x)/2,y-20,x,y):ctx.lineTo(x,y));ctx.lineTo(W,HORIZON);ctx.fill();
