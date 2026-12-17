@@ -74,7 +74,8 @@ const bMute=document.getElementById('bMute');
 function syncMute(){if(!bMute)return;bMute.textContent=muted?'Sound: Off (M)':'Sound: On (M)';bMute.setAttribute('aria-pressed',muted?'true':'false')}
 function toggleMute(){muted=!muted;try{localStorage.setItem('gh-muted',muted?'1':'0')}catch(e){}syncMute()}
 syncMute();
-const bStart=document.getElementById('bStart'),bRestart=document.getElementById('bRestart'),bPause=document.getElementById('bPause'),bLevels=document.getElementById('bLevels'),bSkip=document.getElementById('bSkip');
+const bStart=document.getElementById('bStart'),bRestart=document.getElementById('bRestart'),bPause=document.getElementById('bPause'),bLevels=document.getElementById('bLevels'),bSkip=document.getElementById('bSkip'),liveStatus=document.getElementById('liveStatus');
+function announce(msg){if(liveStatus)liveStatus.textContent=msg}
 function syncButtons(){
   if(bStart)bStart.textContent=S==='MENU'?'Start chapter (Enter)':S==='STORY'?'Continue (Enter)':S==='RESULT'?'Next chapter (Enter)':S==='LOSE'?'Retry (Enter)':'Continue (Enter)';
   if(bRestart)bRestart.disabled=(S==='MENU'||S==='STORY');
@@ -115,12 +116,12 @@ function sunLock(){
   if(G.tools.lock<=0){beep(90);float(W/2,90,'No Sun-Lock charms left','#ff8a6a');return}
   const m=G.mirrors[sel],cand=G.glyphs.filter(g=>!g.awake);if(!cand.length)return;
   const g=cand.sort((a,b)=>Math.abs(Math.atan2(a.y-m.py,a.x-m.px)-m.a)-Math.abs(Math.atan2(b.y-m.py,b.x-m.px)-m.a))[0];
-  m.lock={g,t:TOOL_TIME};G.tools.lock--;float(m.px,m.py-40,'SUN-LOCK','#ffe08a');chime([660,880]);
+  m.lock={g,t:TOOL_TIME};G.tools.lock--;float(m.px,m.py-40,'SUN-LOCK','#ffe08a');chime([660,880]);announce(`Sun-Lock activated on mirror ${sel+1}`);
 }
 function skyWard(){
   if(S!=='PLAY'||paused)return;
   if(G.tools.ward<=0){beep(90);float(W/2,90,'No Sky Ward left','#ff8a6a');return}
-  if(G.ward>0)return;G.tools.ward--;G.ward=TOOL_TIME;float(W/2,90,'SKY WARD','#9fe3ff');chime([440,554,659]);
+  if(G.ward>0)return;G.tools.ward--;G.ward=TOOL_TIME;float(W/2,90,'SKY WARD','#9fe3ff');chime([440,554,659]);announce('Sky Ward activated for 8 seconds');
 }
 function float(x,y,text,col){G.fx.push({x,y,text,col,t:0})}
 
@@ -152,7 +153,7 @@ function update(dt){
     const b=beam(m);m.beam=b;if(!dark&&b.g){b.g.lit++;if(Math.random()<.45)G.sparks.push({x:b.x,y:b.y,vx:rnd(-55,55),vy:rnd(-70,15),t:0,life:rnd(.25,.45),r:rnd(1.5,3),col:'#ffe89a'})}});
   G.glyphs.forEach(g=>{if(g.awake)return;
     if(g.lit)g.charge+=RATE*g.lit*dt;else g.charge=Math.max(0,g.charge-c.drain*dt);
-    if(g.charge>=100){g.charge=100;g.awake=true;float(g.x,g.y-56,'AWAKE!','#ffe08a');chime([784,988]);G.shake=.15;
+    if(g.charge>=100){g.charge=100;g.awake=true;float(g.x,g.y-56,'AWAKE!','#ffe08a');chime([784,988]);G.shake=.15;announce(`${G.glyphs.filter(x=>x.awake).length} of ${G.glyphs.length} glyphs awake`);
       for(let k=0;k<16;k++){const a=k*Math.PI/8+rnd(-.15,.15),sp=rnd(80,170);G.sparks.push({x:g.x,y:g.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:0,life:rnd(.45,.75),r:rnd(2.2,4),col:k%2?'#fff4b8':'#ffd15c'})}}});
   G.fx=G.fx.filter(f=>(f.t+=dt)<1.4);G.sparks=G.sparks.filter(p=>{p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;return p.t<p.life});G.ripples=G.ripples.filter(r=>(r.t+=dt)<.35);G.shake=Math.max(0,G.shake-dt);
   if(G.glyphs.every(g=>g.awake)){G.hold+=dt;if(G.hold>.6)end(true)}
@@ -165,8 +166,8 @@ function end(win,why){
     G.score=Math.max(100,Math.round(1000+left*200+(c.day-G.t)*10));
     G.newBest=!(prog.score[lvl]>=G.score);
     prog.stars[lvl]=Math.max(prog.stars[lvl]||0,G.stars);prog.score[lvl]=Math.max(prog.score[lvl]||0,G.score);save();
-    S='RESULT';chime([523,659,784,1046]);
-  }else{G.radio=pick(LOSE_LINES);S='LOSE';chime([330,247,196])}
+    S='RESULT';chime([523,659,784,1046]);announce(`${G.c.key} complete with ${G.stars} stars`);
+  }else{G.radio=pick(LOSE_LINES);S='LOSE';chime([330,247,196]);announce(G.why||'Chapter failed')}
   syncButtons();
 }
 
