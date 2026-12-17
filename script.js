@@ -79,7 +79,8 @@ function syncButtons(){
   if(bLevels)bLevels.disabled=(S==='MENU');
   if(bSkip)bSkip.disabled=(S!=='STORY');
 }
-let S='MENU',lvl=0,G=null,paused=false,sel=0,btns=[],menuSel=0,story=null,drag=false;
+let S='MENU',lvl=0,G=null,paused=false,sel=0,btns=[],menuSel=0,story=null,drag=false,dragId=null;
+function endDrag(){drag=false;if(dragId!==null){try{if(cv.hasPointerCapture(dragId))cv.releasePointerCapture(dragId)}catch(e){}dragId=null}}
 syncButtons();
 
 function loadLevel(i){
@@ -88,7 +89,7 @@ function loadLevel(i){
      mirrors:c.mirrors.map(([x,y],k)=>({x,y,px:x,py:y-78,a:rad(-90+(k-(c.mirrors.length-1)/2)*25),lock:null,shake:0})),
      glyphs:c.glyphs.map(([x,y,sx,sp,ph],k)=>({x0:x,y0:y,x,y,sx,sp,ph,charge:0,awake:false,lit:0,sym:k%5})),
      gusts:[],nextGust:c.gust?c.gust[0]:Infinity,cloud:null,nextCloud:c.cloud?c.cloud[0]:Infinity,ending:false};
-  sel=0;paused=false;posGlyphs();
+  sel=0;paused=false;endDrag();posGlyphs();
 }
 function startLevel(i,withStory){loadLevel(i);if(withStory){story={lines:STORY[i],idx:0,ch:0,after:'play'};S='STORY'}else S='PLAY';syncButtons()}
 function startEnding(){G.ending=true;G.glyphs.forEach(g=>{g.charge=100;g.awake=true});G.endT=null;story={lines:ENDING,idx:0,ch:0,after:'menu'};S='STORY';syncButtons()}
@@ -395,16 +396,17 @@ cv.addEventListener('pointerdown',e=>{audioOn();cv.focus();const[x,y]=pos(e);
   const b=btns.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(b){b.act();return}
   const mi=G.mirrors.findIndex(m=>Math.hypot(x-m.px,y-m.py)<55||(Math.abs(x-m.x)<40&&y>m.y-70&&y<m.y+10));
   if(mi>=0){sel=mi;beep(600)}else aimSelected(x,y);
-  drag=true;cv.setPointerCapture(e.pointerId);});
+  drag=true;dragId=e.pointerId;try{cv.setPointerCapture(e.pointerId)}catch(err){}});
 cv.addEventListener('pointermove',e=>{if(!drag||S!=='PLAY'||paused)return;const[x,y]=pos(e);const m=G.mirrors[sel];if(Math.hypot(x-m.px,y-m.py)>60)aimSelected(x,y)});
-cv.addEventListener('pointerup',()=>drag=false);cv.addEventListener('pointercancel',()=>drag=false);
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+window.addEventListener('blur',endDrag);
 function enter(){audioOn();
   if(S==='MENU')chooseLevel(menuSel);else if(S==='STORY')storyNext();
   else if(S==='RESULT'){if(lvl<LEVELS.length-1){menuSel=lvl+1;startLevel(lvl+1,true)}else startEnding()}
   else if(S==='LOSE')startLevel(lvl,false)}
 function restart(){audioOn();if(S==='MENU'||S==='STORY')return;startLevel(lvl,false)}
-function pause(){if(S==='PLAY'){paused=!paused;syncButtons()}}
-function toMenu(){S='MENU';paused=false;story=null;menuSel=lvl;syncButtons()}
+function pause(){if(S==='PLAY'){paused=!paused;if(paused)endDrag();syncButtons()}}
+function toMenu(){S='MENU';paused=false;story=null;menuSel=lvl;endDrag();syncButtons()}
 function skip(){if(S==='STORY')storyDone()}
 window.addEventListener('keydown',e=>{
   const k=e.key;
