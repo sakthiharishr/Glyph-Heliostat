@@ -17,10 +17,13 @@ h1,h2{font-family:Cinzel,serif;font-weight:700;line-height:1.05;margin:0}
 canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:8px;background:#2a1e14;touch-action:none;outline:none}
 canvas:focus-visible{box-shadow:0 0 0 3px #f6c453}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.bar button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:#f6c453;color:#2b1d10;cursor:pointer}
+.bar button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:#f6c453;color:#2b1d10;cursor:pointer;transition:filter .15s ease,transform .08s ease}
+.bar button:hover:not(:disabled){filter:brightness(1.08)}
+.bar button:active:not(:disabled){transform:translateY(1px)}
 .bar button.alt{background:#5a4430;color:#f1e6d6}
 .bar button:disabled{opacity:.45;cursor:not-allowed}
 .bar button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-width:640px){.frame{padding:6px;border-radius:10px}.bar button{flex:1 1 auto;font-size:14px;padding:0 12px}#bStart{flex-basis:100%}}
 
 .help{max-width:1320px;margin:0 auto;padding:26px max(3vw,12px) 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:22px 36px}
 .help h2{font-size:22px;margin-bottom:6px}.help p,.help li{color:var(--mut);margin:0 0 6px}.help ul{margin:0;padding-left:1.1em}
