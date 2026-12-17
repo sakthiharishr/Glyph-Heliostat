@@ -398,6 +398,7 @@ function render(){
 /* ---------- loop ---------- */
 let acc=0,last=performance.now();
 function frame(now){requestAnimationFrame(frame);acc+=Math.min((now-last)/1000,.25);last=now;while(acc>=DT){update(DT);acc-=DT}render()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){endDrag();if(S==='PLAY'&&!paused){paused=true;syncButtons()}}else{last=performance.now();acc=0}});
 requestAnimationFrame(frame);
 
 /* ---------- input ---------- */
