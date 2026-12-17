@@ -274,6 +274,7 @@ function drawMirror(m,i){
   ctx.strokeStyle='#3a2414';ctx.lineWidth=12;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(m.px+sh-tx*36,m.py-ty*36);ctx.lineTo(m.px+sh+tx*36,m.py+ty*36);ctx.stroke();
   ctx.strokeStyle='#e8f4ff';ctx.lineWidth=6;ctx.stroke();ctx.lineCap='butt';
   if(S==='PLAY'&&i===sel){ctx.strokeStyle='#ffe08a';ctx.setLineDash([6,5]);ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.px,m.py,50,0,7);ctx.stroke();ctx.setLineDash([])}
+  else if(S==='PLAY'&&i===hoverMirror){ctx.strokeStyle='rgba(255,230,180,.55)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.px,m.py,48,0,7);ctx.stroke()}
   if(m.lock){ctx.strokeStyle='#ffe08a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(m.px,m.py,44,-Math.PI/2,-Math.PI/2+m.lock.t/TOOL_TIME*6.283);ctx.stroke()}
   title(`${i+1}`,x,y-18,'#3a2414',22);
 }
@@ -286,6 +287,7 @@ function drawWorld(){
   drawSky();drawFloor();G.glyphs.forEach(drawGlyph);drawBeams();G.mirrors.forEach(drawMirror);drawSand();
   if(G.ward>0){ctx.strokeStyle=`rgba(160,230,255,${.5*Math.min(1,G.ward)})`;ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(640,H,700,620,0,Math.PI,0);ctx.stroke()}
   G.gusts.forEach(g=>{const m=G.mirrors[g.i];title(G.ward>0?'GUST (warded)':'GUST!',m.px,m.py-70,G.ward>0?'#9fe3ff':'#ffb070',22);label('➜',m.px,m.py-48,'#ffb070',26,'center',700)});
+  if(S==='PLAY'&&!paused&&hoverPos&&hoverMirror<0&&hoverPos[1]>56){const[hx,hy]=hoverPos;ctx.strokeStyle='rgba(255,232,160,.45)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(hx,hy,11,0,7);ctx.moveTo(hx-16,hy);ctx.lineTo(hx-6,hy);ctx.moveTo(hx+6,hy);ctx.lineTo(hx+16,hy);ctx.moveTo(hx,hy-16);ctx.lineTo(hx,hy-6);ctx.moveTo(hx,hy+6);ctx.lineTo(hx,hy+16);ctx.stroke()}
 }
 
 /* ---------- portraits ---------- */
