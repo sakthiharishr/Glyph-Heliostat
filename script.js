@@ -79,7 +79,7 @@ function syncButtons(){
   if(bLevels)bLevels.disabled=(S==='MENU');
   if(bSkip)bSkip.disabled=(S!=='STORY');
 }
-let S='MENU',lvl=0,G=null,paused=false,sel=0,btns=[],menuSel=0,story=null,drag=false,dragId=null;
+let S='MENU',lvl=0,G=null,paused=false,sel=0,btns=[],menuSel=0,story=null,drag=false,dragId=null,hoverPos=null,hoverMirror=-1;
 function endDrag(){drag=false;if(dragId!==null){try{if(cv.hasPointerCapture(dragId))cv.releasePointerCapture(dragId)}catch(e){}dragId=null}}
 syncButtons();
 
@@ -405,7 +405,17 @@ cv.addEventListener('pointerdown',e=>{audioOn();cv.focus();const[x,y]=pos(e);
   const mi=G.mirrors.findIndex(m=>Math.hypot(x-m.px,y-m.py)<55||(Math.abs(x-m.x)<40&&y>m.y-70&&y<m.y+10));
   if(mi>=0){sel=mi;beep(600)}else aimSelected(x,y);
   drag=true;dragId=e.pointerId;try{cv.setPointerCapture(e.pointerId)}catch(err){}});
-cv.addEventListener('pointermove',e=>{if(!drag||S!=='PLAY'||paused)return;const[x,y]=pos(e);const m=G.mirrors[sel];if(Math.hypot(x-m.px,y-m.py)>60)aimSelected(x,y)});
+function updateCursor(x,y){
+  hoverMirror=-1;
+  if(S==='MENU'){const c=cards().find(c=>x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h);cv.style.cursor=c?(unlocked(c.i)?'pointer':'not-allowed'):'default';return}
+  if(S==='STORY'||S==='RESULT'||S==='LOSE'){cv.style.cursor='pointer';return}
+  if(S!=='PLAY'||paused){cv.style.cursor='default';return}
+  if(btns.some(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)){cv.style.cursor='pointer';return}
+  hoverMirror=G?G.mirrors.findIndex(m=>Math.hypot(x-m.px,y-m.py)<55||(Math.abs(x-m.x)<40&&y>m.y-70&&y<m.y+10)):-1;
+  cv.style.cursor=hoverMirror>=0?'pointer':'crosshair';
+}
+cv.addEventListener('pointermove',e=>{const[x,y]=pos(e);hoverPos=[x,y];updateCursor(x,y);if(!drag||S!=='PLAY'||paused)return;const m=G.mirrors[sel];if(Math.hypot(x-m.px,y-m.py)>60)aimSelected(x,y)});
+cv.addEventListener('pointerleave',()=>{hoverPos=null;hoverMirror=-1;cv.style.cursor='default'});
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 window.addEventListener('blur',endDrag);
 function enter(){audioOn();
