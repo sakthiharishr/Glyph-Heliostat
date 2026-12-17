@@ -21,10 +21,12 @@ For a hundred years, the Heart Crystal of the Sun Temple of Kesh has filled the 
 | 5 | Dusk · The Eclipse | 3 | 4 faster | Clouds block the sun, double gusts, eclipse timer | Sun-Lock ×1, Sky Ward ×2 | 50 s |
 
 ## Controls
-- Mouse: click a mirror, then click or drag to aim
+- Mouse / touch: click or tap a mirror, then click or drag to aim
 - `1`–`3` / `Tab` select a mirror, `←` `→` (or `A` `D`) turn its beam, `Shift` for bigger steps
 - `Q` Sun-Lock (the mirror follows a glyph for 8 s), `E` Sky Ward (no gusts or clouds for 8 s)
-- `Enter` continue, `S` skip the cutscene, `R` restart, `Esc` pause, `L` chapters
+- `Enter` / `Space` continue, `S` skip the cutscene, `R` restart, `Esc` / `P` pause, `L` chapters, `M` mute audio
+- Menu navigation: `1`–`5`, `←` `→`, `Home` / `End`, and `Enter`
+- Accessibility: respects `prefers-reduced-motion` and provides `aria-live` status updates
 
 ## Tuning
 All chapters are in the `LEVELS` array and all dialogue in `STORY` / `ENDING`, both at the top of the script. `RATE` is how fast a beam charges a glyph (percent per second).
