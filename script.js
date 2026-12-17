@@ -2,6 +2,9 @@
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const W=1280,H=720,HORIZON=400,DT=1/60,RATE=20,GR=36,TOOL_TIME=8;
 const rad=d=>d*Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+const motionMQ=window.matchMedia?window.matchMedia('(prefers-reduced-motion:reduce)'):null;
+let reducedMotion=Boolean(motionMQ&&motionMQ.matches);
+if(motionMQ&&motionMQ.addEventListener)motionMQ.addEventListener('change',e=>{reducedMotion=e.matches});
 
 /* ---------- chapters ---------- */
 // glyph: [x,y,swingX,speed,phase]. drain: charge lost per second in the dark. gust/cloud: [min,max] seconds between events.
@@ -264,7 +267,7 @@ function drawBeams(){
 function glowLine(x1,y1,x2,y2,rgb){ctx.lineCap='round';ctx.strokeStyle=`rgba(${rgb},.25)`;ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
   ctx.strokeStyle=`rgba(${rgb},.95)`;ctx.lineWidth=3;ctx.stroke();ctx.lineCap='butt'}
 function drawMirror(m,i){
-  const sh=m.shake>0?Math.sin(G.anim*60)*4*m.shake:0,x=m.x+sh,y=m.y;
+  const sh=!reducedMotion&&m.shake>0?Math.sin(G.anim*60)*4*m.shake:0,x=m.x+sh,y=m.y;
   ctx.fillStyle='rgba(40,24,10,.35)';ctx.beginPath();ctx.ellipse(x,y+6,46,12,0,0,7);ctx.fill();
   ctx.fillStyle='#b8834e';ctx.beginPath();ctx.moveTo(x-34,y);ctx.lineTo(x-22,y-60);ctx.lineTo(x+22,y-60);ctx.lineTo(x+34,y);ctx.fill();
   ctx.fillStyle='#93643a';ctx.beginPath();ctx.moveTo(x+6,y-60);ctx.lineTo(x+22,y-60);ctx.lineTo(x+34,y);ctx.lineTo(x+10,y);ctx.fill();
@@ -281,8 +284,9 @@ function drawMirror(m,i){
   title(`${i+1}`,x,y-18,'#3a2414',22);
 }
 function drawSand(){
-  const n=G.c.sand;if(!n)return;ctx.strokeStyle='rgba(230,190,140,.35)';ctx.lineWidth=1.4;ctx.beginPath();
-  for(let k=0;k<n;k++){const sp=300+(k*37)%400,x=((k*97+G.anim*sp)%(W+200))-100,y=(k*53)%H;ctx.moveTo(x,y);ctx.lineTo(x+18+(k%5)*4,y+2)}ctx.stroke();
+  const n=G.c.sand;if(!n)return;
+  if(!reducedMotion){ctx.strokeStyle='rgba(230,190,140,.35)';ctx.lineWidth=1.4;ctx.beginPath();
+    for(let k=0;k<n;k++){const sp=300+(k*37)%400,x=((k*97+G.anim*sp)%(W+200))-100,y=(k*53)%H;ctx.moveTo(x,y);ctx.lineTo(x+18+(k%5)*4,y+2)}ctx.stroke()}
   if(lvl>=3){ctx.fillStyle=`rgba(190,130,80,${lvl===3?.1:.14})`;ctx.fillRect(0,0,W,H)}
 }
 function drawWorld(){
@@ -382,7 +386,7 @@ function drawMenu(){
   label('Click a chapter or press 1–5 · ← → and Enter also work',W/2,640,'#fff2da',20,'center',500);
 }
 function render(){
-  ctx.save();if(G&&G.shake>0)ctx.translate(rnd(-4,4),rnd(-4,4));
+  ctx.save();if(!reducedMotion&&G&&G.shake>0)ctx.translate(rnd(-4,4),rnd(-4,4));
   if(S==='MENU'){drawMenu();ctx.restore();return}
   drawWorld();
   if(S==='STORY'){drawStory();ctx.restore();return}
