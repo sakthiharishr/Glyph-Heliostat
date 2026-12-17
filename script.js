@@ -281,7 +281,9 @@ function drawMirror(m,i){
   ctx.strokeStyle='#e8f4ff';ctx.lineWidth=6;ctx.stroke();ctx.lineCap='butt';
   if(S==='PLAY'&&i===sel){ctx.strokeStyle='#ffe08a';ctx.setLineDash([6,5]);ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.px,m.py,50,0,7);ctx.stroke();ctx.setLineDash([])}
   else if(S==='PLAY'&&i===hoverMirror){ctx.strokeStyle='rgba(255,230,180,.55)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.px,m.py,48,0,7);ctx.stroke()}
-  if(m.lock){ctx.strokeStyle='#ffe08a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(m.px,m.py,44,-Math.PI/2,-Math.PI/2+m.lock.t/TOOL_TIME*6.283);ctx.stroke()}
+  if(m.lock){ctx.strokeStyle='rgba(255,224,138,.35)';ctx.setLineDash([4,6]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(m.px,m.py);ctx.lineTo(m.lock.g.x,m.lock.g.y);ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle='#ffe08a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.lock.g.x,m.lock.g.y,GR+16,0,7);ctx.stroke();
+    ctx.lineWidth=3;ctx.beginPath();ctx.arc(m.px,m.py,44,-Math.PI/2,-Math.PI/2+m.lock.t/TOOL_TIME*6.283);ctx.stroke()}
   title(`${i+1}`,x,y-18,'#3a2414',22);
 }
 function drawSand(){
