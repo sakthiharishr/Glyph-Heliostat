@@ -124,7 +124,7 @@ function float(x,y,text,col){G.fx.push({x,y,text,col,t:0})}
 /* ---------- update ---------- */
 function update(dt){
   if(!G)return;
-  if(S==='STORY'){G.anim+=dt;const ln=story.lines[story.idx];if(ln)story.ch=Math.min(ln[0]==='T'?99:ln[1].length,story.ch+dt*48);
+  if(S==='STORY'){if(!story)return;G.anim+=dt;const ln=story.lines[story.idx];if(ln)story.ch=Math.min(ln[0]==='T'?99:ln[1].length,story.ch+dt*48);
     if(!G.ending){G.t=Math.min(G.t+dt*.3,G.c.day*.1)}posGlyphs();return}
   if(S==='RESULT'||S==='LOSE'){G.anim+=dt;return}
   if(S!=='PLAY'||paused)return;
@@ -168,6 +168,7 @@ function end(win,why){
 
 /* ---------- story flow ---------- */
 function storyNext(){
+  if(!story)return;
   const ln=story.lines[story.idx];
   if(ln&&ln[0]!=='T'&&story.ch<ln[1].length){story.ch=ln[1].length;return}
   story.idx++;story.ch=0;beep(1200);if(G.ending&&story.idx===2)G.endT=G.anim;
@@ -244,7 +245,7 @@ function drawGlyph(g){
   if(g.awake)for(let k=0;k<8;k++){const a=k*Math.PI/4+G.anim*.6;ctx.strokeStyle='rgba(255,230,150,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+Math.cos(a)*(GR+16),y+Math.sin(a)*(GR+16));ctx.lineTo(x+Math.cos(a)*(GR+26),y+Math.sin(a)*(GR+26));ctx.stroke()}
 }
 function drawBeams(){
-  if(G.ending){if(G.endT==null&&story.idx<1)return;
+  if(G.ending){if(G.endT==null&&(!story||story.idx<1))return;
     G.glyphs.forEach(g=>{glowLine(g.x,g.y,640,HORIZON-48,'255,225,140')});return}
   if(sunBlocked()||S==='STORY')return;const[sx,sy]=sunPos();
   G.mirrors.forEach(m=>{ctx.strokeStyle='rgba(255,240,190,.28)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(m.px,m.py);ctx.stroke();
@@ -435,7 +436,7 @@ if(bMute)bMute.onclick=()=>{toggleMute();cv.focus()};
 
 /* ---------- audio ---------- */
 let AC=null;
-function audioOn(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}
+function audioOn(){if(AC){if(AC.state==='suspended')AC.resume().catch(()=>{});return}try{AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume().catch(()=>{})}catch(e){AC=null}}
 function beep(f){if(!AC||muted)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.value=.06;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.1);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.11)}catch(e){}}
 function chime(fs){if(!AC||muted)return;fs.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t0=AC.currentTime+i*.14;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.08,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+.5);o.connect(g).connect(AC.destination);o.start(t0);o.stop(t0+.55)})}
 }
