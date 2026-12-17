@@ -349,6 +349,7 @@ function drawHUD(){
   label(`${lvl===4?'Eclipse':'Sunset'} in ${left.toFixed(0)} s`,W-16,33,low?'#ff9a6a':'#fff2da',21,'right');
   // sun-time bar under the strip
   ctx.fillStyle='rgba(30,18,8,.5)';ctx.fillRect(0,50,W,5);ctx.fillStyle=low?'#ff7a5a':'#ffd773';ctx.fillRect(0,50,W*(left/G.c.day),5);
+  const parX=W*((G.c.day-G.c.par)/G.c.day);ctx.fillStyle=G.t<=G.c.par?'#fff4c8':'rgba(255,244,200,.35)';ctx.fillRect(parX-1,48,3,9);
   // charge readouts near glyphs
   G.glyphs.forEach(g=>{if(!g.awake)label(`${Math.floor(g.charge)}%`,g.x,g.y+GR+34,'#fff2da',17,'center',700)});
   if(lvl===0&&G.t<20&&!G.glyphs.some(g=>g.charge>0)){ctx.fillStyle='rgba(30,18,8,.72)';roundRect(W/2-330,70,660,42,10);ctx.fill();label('Click a mirror, then click on a glyph to send the light there.',W/2,98,'#fff2da',20)}
