@@ -149,7 +149,8 @@ function update(dt){
     const b=beam(m);m.beam=b;if(!dark&&b.g){b.g.lit++;if(Math.random()<.45)G.sparks.push({x:b.x,y:b.y,vx:rnd(-55,55),vy:rnd(-70,15),t:0,life:rnd(.25,.45),r:rnd(1.5,3),col:'#ffe89a'})}});
   G.glyphs.forEach(g=>{if(g.awake)return;
     if(g.lit)g.charge+=RATE*g.lit*dt;else g.charge=Math.max(0,g.charge-c.drain*dt);
-    if(g.charge>=100){g.charge=100;g.awake=true;float(g.x,g.y-56,'AWAKE!','#ffe08a');chime([784,988]);G.shake=.15}});
+    if(g.charge>=100){g.charge=100;g.awake=true;float(g.x,g.y-56,'AWAKE!','#ffe08a');chime([784,988]);G.shake=.15;
+      for(let k=0;k<16;k++){const a=k*Math.PI/8+rnd(-.15,.15),sp=rnd(80,170);G.sparks.push({x:g.x,y:g.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:0,life:rnd(.45,.75),r:rnd(2.2,4),col:k%2?'#fff4b8':'#ffd15c'})}}});
   G.fx=G.fx.filter(f=>(f.t+=dt)<1.4);G.sparks=G.sparks.filter(p=>{p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;return p.t<p.life});G.shake=Math.max(0,G.shake-dt);
   if(G.glyphs.every(g=>g.awake)){G.hold+=dt;if(G.hold>.6)end(true)}
   else if(G.t>=c.day)end(false,lvl===4?'The eclipse swallowed the sun before every glyph woke.':'The sun set before every glyph woke.');
